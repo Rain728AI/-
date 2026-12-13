@@ -1,0 +1,2784 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>星图 · 我的笔记</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%;background:#04060c;overflow:hidden;
+    font-family:-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+  #sky{display:block;width:100vw;height:100vh;cursor:grab}
+  #hud{position:fixed;left:26px;top:22px;pointer-events:none;color:#7d8aa6;font-size:12px;letter-spacing:.14em}
+  #hud b{display:block;font-size:14px;color:#dfe7f5;font-weight:500;margin-bottom:5px;letter-spacing:.2em}
+  #libname{display:inline-block;font-size:11px;color:#9fb4d8;background:rgba(150,180,230,.1);border:1px solid rgba(150,180,230,.18);border-radius:999px;padding:2px 10px;margin:0 8px 5px 0;vertical-align:middle;letter-spacing:.06em}
+  #panel{position:fixed;top:0;right:0;height:100%;width:462px;max-width:92vw;
+    background:rgba(10,14,24,.9);backdrop-filter:blur(16px);
+    border-left:1px solid rgba(150,180,230,.12);
+    transform:translateX(100%);transition:transform .32s cubic-bezier(.4,0,.2,1);
+    display:flex;flex-direction:column;color:#cfd8e8;z-index:20}
+  #panel.open{transform:translateX(0)}
+  #panel.noanim{transition:none}
+  #panel header{padding:22px 24px 14px;border-bottom:1px solid rgba(150,180,230,.1)}
+  #panel h2{font-size:16px;font-weight:500;line-height:1.5}
+  #body{padding:18px 24px 40px;overflow-y:auto;overflow-x:hidden;font-size:13.5px;
+    line-height:1.85;flex:1;min-width:0}
+  #body p{margin:0 0 12px}
+  #body li{margin:0 0 7px 18px}
+  #body h1{font-size:15px;margin:0 0 12px;color:#e6edf8}
+  #close{position:absolute;top:14px;right:16px;width:28px;height:28px;border-radius:50%;
+    border:1px solid rgba(150,180,230,.18);background:transparent;color:#7d8aa6;cursor:pointer;font-size:15px}
+  #tip{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);
+    font-size:11.5px;color:#5f6b84;letter-spacing:.1em;pointer-events:none}
+
+  /* 分析按钮 */
+  #acts{position:fixed;left:50%;bottom:48px;transform:translateX(-50%);
+    display:flex;gap:7px;z-index:5}
+  #acts button{font:12.5px/1 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
+    color:#a9b6cd;background:rgba(14,20,33,.72);border:1px solid rgba(150,180,230,.16);
+    border-radius:14px;padding:8px 15px;cursor:pointer;letter-spacing:.06em;
+    backdrop-filter:blur(8px);transition:.18s}
+  #acts a.plink{font:12.5px/1 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
+    color:#cbd8ee;background:rgba(24,36,58,.8);border:1px solid rgba(160,195,250,.3);
+    border-radius:14px;padding:8px 15px;cursor:pointer;letter-spacing:.06em;
+    backdrop-filter:blur(8px);transition:.18s;text-decoration:none}
+  #acts a.plink:hover{color:#fff;border-color:rgba(170,205,255,.6);background:rgba(34,50,78,.92)}
+  #acts button:hover{color:#e8f0fc;border-color:rgba(150,180,230,.42);background:rgba(22,32,50,.86)}
+  #acts button:disabled{opacity:.4;cursor:default}
+
+  /* 分析结果 */
+  .hl{font-size:14.5px;line-height:1.7;color:#e8f0fc;margin:0 0 6px}
+  .meta{font-size:11.5px;color:#64708a;margin:0 0 20px;letter-spacing:.04em}
+  .sec{font-size:11.5px;color:#7d93b8;letter-spacing:.16em;font-weight:500;
+    margin:22px 0 11px;padding-bottom:7px;border-bottom:1px solid rgba(150,180,230,.1)}
+  .sec:first-of-type{margin-top:14px}
+  .claim{margin:0 0 17px;padding-left:11px;border-left:1px solid rgba(140,180,240,.22);min-width:0}
+  .ct{font-size:13.5px;line-height:1.8;color:#d5deee;margin:0 0 7px;overflow-wrap:break-word}
+  .ev{display:flex;flex-wrap:wrap;gap:5px;min-width:0}
+  .evb{font:11px/1.3 inherit;color:#8ba4c8;background:rgba(120,160,220,.08);
+    border:1px solid rgba(130,170,230,.16);border-radius:9px;padding:4px 8px;cursor:pointer;
+    max-width:100%;white-space:normal;text-align:left}
+  .evb span{color:#5d6b86;margin-left:5px}
+  .evb:hover{color:#cfe0f8;border-color:rgba(140,180,240,.42)}
+  .drop{font-size:11.5px;color:#8a7358;margin-top:20px;line-height:1.7}
+  .loading{color:#9fb0c9;font-size:13px}
+  .hint{font-size:11.5px;color:#5f6b84;line-height:1.7}
+  .cw{font-size:12.5px;line-height:1.78;color:#78849c;margin:0 0 6px}
+  .cw:before{content:"\21B3 ";color:#55637c}
+  .cu{font-size:12.5px;line-height:1.8;color:#b8c9e3;margin:0 0 7px;
+    padding:7px 10px;background:rgba(120,165,230,.11);border-radius:6px}
+  .cn{font-size:12.5px;color:#6d7a92;line-height:1.8;margin:0 0 12px}
+  #legend{position:fixed;right:20px;top:18px;display:flex;flex-direction:column;gap:2px;
+    max-width:190px;transition:opacity .3s;user-select:none;z-index:5}
+  #legend .lg{font:11.5px/1.5 -apple-system,"PingFang SC","Microsoft YaHei",sans-serif;
+    color:#6f7d96;padding:3px 7px;border-radius:5px;cursor:pointer;border:1px solid transparent;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #legend .lg:hover{color:#cfdcef;border-color:rgba(140,180,240,.24);background:rgba(20,30,46,.7)}
+  #legend .lg.on{color:#dce8fa;border-color:rgba(150,190,250,.42);background:rgba(30,44,66,.82)}
+  #legend .lg i{font-style:normal;color:#5d6a83;margin-left:6px;font-size:10.5px}
+  #panel.open ~ #legend{opacity:0;pointer-events:none}
+  .qcard{padding:16px 0 18px;border-top:1px solid rgba(150,180,230,.10)}
+  .qt{font-size:14px;line-height:1.7;color:#dce7f8;font-weight:500}
+  .qw{font-size:12.5px;line-height:1.8;color:#8797b2;margin-top:6px}
+  .qq{margin-top:9px;padding:8px 12px;border-left:2px solid rgba(150,190,245,.35);
+    background:rgba(120,165,230,.06);font-size:12.5px;line-height:1.8;color:#a9bdd9;border-radius:0 6px 6px 0}
+  .qs{margin-top:8px;font-size:12px;color:#5d6d87}
+  .qs a{color:#7ea8e8;cursor:pointer;border-bottom:1px solid rgba(126,168,232,.3)}
+  .qseed{display:block;width:100%;text-align:left;background:transparent;
+    border:1px solid rgba(150,180,230,.14);color:#8fa3c2;border-radius:9px;
+    padding:9px 12px;font:12.5px/1.6 inherit;cursor:pointer;margin:0 0 8px;transition:.16s}
+  .qseed:hover{color:#cfe0f8;border-color:rgba(150,190,245,.4);background:rgba(120,165,230,.06)}
+  .qop{display:inline-block;font-size:10.5px;letter-spacing:.08em;color:#6f86ad;
+    border:1px solid rgba(150,180,230,.2);border-radius:4px;padding:1px 6px;margin-right:8px}
+  #askrow{display:flex;gap:8px;margin:0 0 14px}
+  #askrow input{flex:1;min-width:0;background:rgba(13,19,32,.9);border:1px solid rgba(150,180,230,.2);
+    border-radius:9px;padding:9px 12px;color:#dce7f8;font:13px/1.5 inherit;outline:none}
+  #askrow input:focus{border-color:rgba(150,190,245,.5)}
+  #askrow button{background:rgba(80,130,210,.18);border:1px solid rgba(150,190,245,.3);
+    color:#bcd2f2;border-radius:9px;padding:0 16px;font:13px inherit;cursor:pointer}
+  .qstat{font-size:12px;color:#61718c;margin:2px 0 12px}
+  .ctxbar{font-size:11.5px;color:#7d8ba6;margin:0 0 14px}
+  .ctxbar b{color:#a9bdd9;font-weight:500}
+  .nblink{display:block;font-size:12.5px;color:#8fa8cc;padding:6px 0;cursor:pointer;
+    border-bottom:1px solid rgba(150,180,230,.06)}
+  .nblink:hover{color:#d5e5fb}
+  .sec{font-size:11px;letter-spacing:.16em;color:#5d6b86;margin:22px 0 10px}
+  #body{font-size:13.5px;line-height:1.85;color:#a9b7cd}
+  #body p{margin:0 0 10px}
+  #body h2{font-size:15px;color:#dce7f8;margin:20px 0 10px;font-weight:500}
+  #body h3{font-size:13px;letter-spacing:.05em;color:#93a9c8;margin:20px 0 8px;font-weight:500}
+  #body h4{font-size:12.5px;color:#8ba0bf;margin:16px 0 8px;font-weight:500}
+  #body ul{margin:0 0 12px;padding-left:18px}
+  #body li{margin:0 0 7px}
+  #body b{color:#e2ecfa;font-weight:600}
+  #body del{color:#6b7a92}
+  #body code{font:12px/1.6 ui-monospace,Consolas,monospace;background:rgba(120,165,230,.10);
+    padding:1px 5px;border-radius:4px;color:#a9c6ee}
+  #body pre{background:rgba(10,15,26,.8);border:1px solid rgba(150,180,230,.12);
+    border-radius:8px;padding:12px;overflow:auto;margin:0 0 12px}
+  #body pre code{background:none;padding:0}
+  #body blockquote{margin:0 0 14px;padding:10px 14px;border-left:2px solid rgba(150,190,245,.4);
+    background:rgba(120,165,230,.07);border-radius:0 8px 8px 0;color:#b6c8e4}
+  #body blockquote p{margin:0 0 6px}
+  #body blockquote p:last-child{margin:0}
+  #body hr{border:none;border-top:1px solid rgba(150,180,230,.12);margin:18px 0}
+  #body a.wl{color:#8fb8f0;cursor:pointer;border-bottom:1px solid rgba(143,184,240,.3)}
+  #body a.wl:hover{color:#cfe4ff;border-bottom-color:rgba(143,184,240,.8)}
+  /* 统一工作区：星空负责定位，右侧只承担阅读与回答两种状态。 */
+  #hud{left:28px;top:24px;letter-spacing:.08em}
+  #hud b{font-size:20px;letter-spacing:.24em;margin-bottom:7px}
+  #hud #stat{font-size:12.5px;color:#73839f;letter-spacing:.03em}
+  #focuslink{display:inline-block;margin-top:14px;pointer-events:auto;color:#8fa9cf;
+    font-size:12px;letter-spacing:.03em;text-decoration:none;border-bottom:1px solid rgba(143,169,207,.25)}
+  #focuslink:hover{color:#d7e6fb;border-bottom-color:rgba(183,208,245,.65)}
+  #panel{width:500px;background:linear-gradient(180deg,rgba(12,18,30,.97),rgba(7,11,20,.96));
+    box-shadow:-24px 0 70px rgba(0,0,0,.22)}
+  #panel header{padding:23px 28px 18px;background:rgba(150,180,230,.015)}
+  #panel h2{font-size:19px;line-height:1.55;letter-spacing:.01em;padding-right:30px;overflow-wrap:anywhere}
+  #pk{font-size:10.5px;letter-spacing:.18em;color:#637692;margin-bottom:8px}
+  #close{top:18px;right:18px;width:30px;height:30px;color:#91a0b8}
+  #close:hover{color:#e5eefb;background:rgba(150,180,230,.08)}
+  #back{display:none;position:absolute;right:56px;top:22px;border:0;background:transparent;
+    color:#8196b5;font:12px inherit;cursor:pointer}
+  #back:hover{color:#d5e5fb}
+  #body{padding:22px 28px 48px;scrollbar-width:thin;scrollbar-color:#28364d transparent}
+  #body::-webkit-scrollbar{width:6px}
+  #body::-webkit-scrollbar-thumb{background:#28364d;border-radius:6px}
+  #acts{bottom:38px;gap:4px;padding:5px;border:1px solid rgba(150,180,230,.13);
+    border-radius:15px;background:rgba(9,14,25,.72);backdrop-filter:blur(14px);
+    box-shadow:0 10px 36px rgba(0,0,0,.20)}
+  #acts button,#acts a.plink{border:0;background:transparent;border-radius:10px;padding:10px 16px;
+    font-size:12.5px;letter-spacing:.03em}
+  #acts button.primary{color:#dceafe;background:rgba(94,139,207,.24);box-shadow:inset 0 0 0 1px rgba(153,190,240,.18)}
+  #acts button.primary:hover{background:rgba(106,153,224,.34)}
+  #acts button:hover{background:rgba(120,155,210,.10)}
+  #legend{right:22px;top:22px;max-width:220px;max-height:62vh;overflow-y:auto;gap:1px;
+    padding:10px 8px 9px;border:1px solid rgba(150,180,230,.10);border-radius:12px;
+    background:rgba(8,13,23,.55);backdrop-filter:blur(12px);scrollbar-width:thin}
+  #legend:before{content:"主题";display:block;padding:2px 9px 8px;color:#53647f;
+    font-size:10px;letter-spacing:.18em}
+  #legend .lg{font-size:12px;padding:6px 9px;display:flex;justify-content:space-between;gap:8px}
+  #legend .lg i{margin-left:auto;color:#637590}
+  #tip{bottom:16px;font-size:11px;letter-spacing:.05em;color:#596a86}
+  .ctxbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:16px;
+    font-size:12px;color:#7588a4}
+  .ctxbar b{font-weight:500;color:#b4c6e0}
+  .scopebtn{border:0;border-bottom:1px solid transparent;background:transparent;color:#627590;
+    padding:2px 0;font:11.5px inherit;cursor:pointer}
+  .scopebtn:hover{color:#b8cdea;border-bottom-color:#5979a4}
+  #askrow{margin-bottom:18px;position:sticky;top:-22px;z-index:2;padding:8px 0;
+    background:linear-gradient(180deg,#0c121e 78%,rgba(12,18,30,0))}
+  #askrow input{padding:11px 13px;font-size:13.5px}
+  #askrow button{padding:0 18px}
+  .qseed{padding:11px 13px;margin-bottom:7px;line-height:1.7;color:#97a9c3}
+  .qop{color:#8299ba;border-color:rgba(150,180,230,.16)}
+  .qhead{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin:0 0 14px}
+  .qhead .qtitle{font-size:14px;line-height:1.7;color:#c8d8ed;overflow-wrap:anywhere}
+  .qhead button{flex:none;border:0;background:transparent;color:#7e96b8;font:11.5px inherit;cursor:pointer;padding:2px 0}
+  .qhead button:hover{color:#c8ddf7}
+  .qstat{line-height:1.7;margin-bottom:12px}
+  .qcard{padding:18px 0 20px}
+  .qcard:first-of-type{border-top:0;padding-top:4px}
+  .qt{font-size:15px;line-height:1.75;color:#e0eafa}
+  .qw{font-size:13px;line-height:1.85;color:#98a8bf;margin-top:8px}
+  .qev{margin-top:12px;padding:10px 12px;border-left:2px solid rgba(150,190,245,.34);
+    background:rgba(120,165,230,.055);border-radius:0 7px 7px 0}
+  .qev .qq{margin:0;padding:0;border:0;background:none;color:#afc3df}
+  .qev .qs{margin-top:7px}
+  .qev + .qev{margin-top:7px}
+  .qnote{font-size:11.5px;color:#806f62;line-height:1.7;margin:10px 0 0}
+  .errorbox{margin-top:18px;padding:16px 18px;border:1px solid rgba(190,120,110,.24);
+    border-radius:10px;background:rgba(190,120,110,.05);font-size:13px;line-height:1.8;color:#c2948d}
+  .errorbox b{display:block;color:#d8aaa2;font-weight:500;margin-bottom:5px}
+  .errorbox .detail{font-size:11.5px;color:#8f7778;margin-top:7px;overflow-wrap:anywhere}
+  .nblink{padding:8px 0;line-height:1.65}
+  @media(max-width:720px){
+    #hud{left:18px;top:18px}#hud b{font-size:18px}
+    #legend{right:12px;top:14px;max-width:160px;max-height:42vh}
+    #panel{max-width:100vw}#panel header{padding-left:22px;padding-right:22px}#body{padding-left:22px;padding-right:22px}
+    #acts{bottom:36px;max-width:calc(100vw - 24px);white-space:nowrap}
+    #acts button{padding:10px 13px}#tip{display:none}
+  }
+  .recb{background:transparent;border:1px solid rgba(150,180,230,.18);color:#7288a8;
+    border-radius:6px;padding:2px 9px;font:11.5px inherit;cursor:pointer;margin-left:8px;transition:.15s}
+  .recb:hover{color:#cfe0f8;border-color:rgba(150,190,245,.45)}
+  .recb.saved{color:#7fb98a;border-color:rgba(120,190,130,.4)}
+  #askrow2{display:flex;gap:8px;margin:18px 0 4px;border-top:1px solid rgba(150,180,230,.1);padding-top:16px}
+  #askrow2 input{flex:1;min-width:0;background:rgba(13,19,32,.9);border:1px solid rgba(150,180,230,.2);
+    border-radius:9px;padding:9px 12px;color:#dce7f8;font:13px/1.5 inherit;outline:none}
+  #askrow2 input:focus{border-color:rgba(150,190,245,.5)}
+  #askrow2 button{background:rgba(80,130,210,.18);border:1px solid rgba(150,190,245,.3);
+    color:#bcd2f2;border-radius:9px;padding:0 16px;font:13px inherit;cursor:pointer}
+  .ftag{display:inline-block;font-size:10.5px;letter-spacing:.08em;color:#7fb98a;
+    border:1px solid rgba(120,190,130,.35);border-radius:4px;padding:1px 6px;margin-right:8px}
+  .savepath{font-size:11.5px;color:#5f7a5f;margin-top:6px}
+  #focuslink{cursor:pointer;margin-right:12px}
+  .wtab{display:inline-block;background:transparent;border:1px solid rgba(150,180,230,.16);
+    color:#7288a8;border-radius:7px 7px 0 0;padding:4px 14px;font:12px inherit;
+    cursor:pointer;margin-right:4px}
+  .wtab.on{color:#cfe0f8;border-color:rgba(150,190,245,.4);background:rgba(120,165,230,.08)}
+  .chainrow{margin:0 0 12px;font-size:12px;color:#7d8ba6}
+  .chainrow select{background:rgba(13,19,32,.9);border:1px solid rgba(150,180,230,.2);
+    color:#a9bdd9;border-radius:6px;padding:3px 8px;font:12px inherit;max-width:200px}
+  .chainrow .savechain{background:transparent;border:1px solid rgba(150,180,230,.18);
+    color:#7288a8;border-radius:6px;padding:2px 9px;font:11.5px inherit;cursor:pointer;margin-left:8px}
+  .chainnext{margin:14px 0 0;padding:12px 14px;border:1px solid rgba(130,190,150,.3);
+    border-radius:10px;background:rgba(110,180,130,.06)}
+  .chainnext .cnq{font-size:13px;color:#bfe0c8;margin:6px 0 10px;line-height:1.7}
+  .chainnext button{background:rgba(90,160,110,.18);border:1px solid rgba(130,190,150,.4);
+    color:#bfe0c8;border-radius:8px;padding:6px 16px;font:12.5px inherit;cursor:pointer}
+  .writebox input.wt{width:100%;box-sizing:border-box;background:rgba(13,19,32,.9);
+    border:1px solid rgba(150,180,230,.2);border-radius:9px;padding:9px 12px;
+    color:#dce7f8;font:13px/1.5 inherit;outline:none;margin:0 0 10px}
+  .writebox textarea{width:100%;box-sizing:border-box;background:rgba(13,19,32,.9);
+    border:1px solid rgba(150,180,230,.2);border-radius:9px;padding:10px 12px;
+    color:#c6d4ea;font:13px/1.8 inherit;outline:none;min-height:200px;resize:vertical}
+  .writebox input:focus,.writebox textarea:focus{border-color:rgba(150,190,245,.5)}
+  .gquestion{padding:14px 16px;border:1px solid rgba(150,190,245,.25);border-radius:10px;
+    background:rgba(120,165,230,.06);font-size:14px;color:#cfe0f8;line-height:1.7;
+    margin:0 0 12px}
+  .gbar{display:flex;justify-content:space-between;align-items:center;margin:0 0 14px}
+  .gbar button{background:transparent;border:1px solid rgba(150,180,230,.18);color:#7288a8;
+    border-radius:6px;padding:3px 10px;font:11.5px inherit;cursor:pointer}
+  .wcheck{font-size:12px;color:#8190a5;margin:10px 0}
+  .wcheck input{vertical-align:-2px;margin-right:5px}
+  #emptyhint{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);
+    text-align:center;font-size:13.5px;line-height:2;color:#8fa3c2;
+    text-shadow:0 0 18px rgba(120,165,230,.4);pointer-events:none;z-index:5}
+  .err{color:#d99a8a;font-size:13px;line-height:1.8}
+
+  /* ── 月白层（2026-12-10）────────────────────────────────
+     纯黑 + 银白单色：细线、留白、衬线斜体、绕月小星。不动星空画布。 */
+  :root{--ink-1:#f0f3f8;--ink-2:#b6bfcb;--ink-3:#6d7684;
+        --hair:rgba(225,232,245,.15);--hair-2:rgba(228,234,246,.38);
+        --serif:Georgia,"Times New Roman",serif}
+  #moonfx{position:fixed;left:28px;top:132px;width:104px;height:104px;pointer-events:none;z-index:4;opacity:.9}
+
+  /* 左上：细体标题 + 斜体副题 */
+  #hud b{font-family:"Microsoft YaHei Light","Microsoft YaHei",sans-serif;font-weight:300;
+    letter-spacing:.36em;color:var(--ink-1);text-shadow:0 0 26px rgba(230,236,246,.28)}
+  /* 左上角只留中文产品名：第二行拉丁字无论多淡都会长过中文，仍读作副标题，故不设 */
+  #hud b:after{content:none}
+  #libname{color:#d5dbe6;background:rgba(255,255,255,.03);border:1px solid var(--hair);
+    box-shadow:none;letter-spacing:.12em;font-weight:300}
+  #hud #stat{color:var(--ink-3);font-weight:300;letter-spacing:.06em}
+  #focuslink,#focuslink2{color:#8f99a9;border-bottom:1px solid rgba(200,210,226,.22);font-weight:300}
+  #focuslink:hover,#focuslink2:hover{color:var(--ink-1);border-bottom-color:rgba(220,228,242,.6);text-shadow:0 0 12px rgba(230,236,246,.45)}
+
+  /* 底部操作坞：一枚细线玻璃胶囊 */
+  #acts{gap:4px;padding:6px;border-radius:999px;
+    background:rgba(4,6,10,.52);border:1px solid var(--hair);
+    box-shadow:0 14px 46px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.05);
+    backdrop-filter:blur(16px)}
+  #acts button,#acts a.plink{border-radius:999px;padding:10px 19px;font-size:12.5px;
+    font-weight:300;letter-spacing:.14em;color:var(--ink-2);
+    transition:all .26s cubic-bezier(.4,0,.2,1)}
+  #acts button:hover{transform:translateY(-1px);color:var(--ink-1);
+    box-shadow:0 0 22px rgba(230,236,246,.12)}
+  #acts button:active{transform:translateY(0) scale(.97)}
+  #acts button.primary{color:var(--ink-1);background:transparent;
+    box-shadow:inset 0 0 0 1px var(--hair-2)}
+  #acts button.primary:hover{background:rgba(255,255,255,.06);
+    box-shadow:inset 0 0 0 1px rgba(240,244,250,.6),0 0 24px rgba(230,236,246,.14)}
+  #acts button[data-kind="__ask"].primary{
+    background:linear-gradient(135deg,rgba(242,245,250,.94),rgba(203,211,222,.94));color:#0b0d12;
+    box-shadow:0 2px 20px rgba(220,228,240,.2),inset 0 1px 0 #fff}
+  #acts button[data-kind="__ask"].primary:hover{
+    box-shadow:0 4px 28px rgba(230,236,246,.34),inset 0 1px 0 #fff}
+  #acts button[data-kind="__ask"]:before{content:"✦ ";font-size:10px}
+  #acts button[data-kind="__write"].primary:before{content:none}
+
+  /* 右侧面板：近黑的玻璃，左缘一道月光 */
+  #panel{background:linear-gradient(180deg,rgba(9,11,16,.94),rgba(3,4,7,.97));
+    backdrop-filter:blur(22px) saturate(120%);box-shadow:-30px 0 90px rgba(0,0,0,.5)}
+  #panel:before{background:linear-gradient(180deg,rgba(236,241,250,.5),rgba(236,241,250,.12) 45%,rgba(236,241,250,.03))}
+  #panel header{border-bottom:1px solid var(--hair)}
+  #pk{color:#828c9c;letter-spacing:.3em}
+  #pk:before{content:"◇ ";color:#c9d1de;opacity:.8;letter-spacing:0}
+  #panel h2{font-family:"Microsoft YaHei Light","Microsoft YaHei",sans-serif;font-weight:300;
+    color:var(--ink-1);letter-spacing:.04em;text-shadow:0 0 22px rgba(230,236,246,.16)}
+  #close{border:1px solid var(--hair);color:#8c96a6}
+  #close:hover{color:var(--ink-1);border-color:var(--hair-2);background:rgba(255,255,255,.05);
+    box-shadow:0 0 16px rgba(230,236,246,.16)}
+  #back{color:#8c96a6}#back:hover{color:var(--ink-1)}
+
+  /* 输入：近黑底 + 银线，聚焦一圈月环 */
+  #askrow input,#askrow2 input,.writebox input.wt,.writebox textarea,.chainrow select{
+    background:rgba(255,255,255,.035);border:1px solid var(--hair);border-radius:12px;
+    color:var(--ink-1);font-weight:300;
+    transition:border-color .2s,box-shadow .2s,background .2s}
+  #askrow input:focus,#askrow2 input:focus,.writebox input:focus,.writebox textarea:focus{
+    border-color:rgba(236,241,250,.55);background:rgba(255,255,255,.055);
+    box-shadow:0 0 0 3px rgba(236,241,250,.09),0 0 26px rgba(236,241,250,.07)}
+  #askrow input::placeholder,#askrow2 input::placeholder,.writebox ::placeholder{color:#59626f}
+  #askrow button,#askrow2 button{
+    background:linear-gradient(135deg,rgba(242,245,250,.94),rgba(203,211,222,.94));
+    border:1px solid rgba(255,255,255,.6);color:#0b0d12;border-radius:12px;letter-spacing:.14em}
+  #askrow button:hover,#askrow2 button:hover{box-shadow:0 3px 22px rgba(230,236,246,.3)}
+
+  /* 问笔记：库里一篇都没有时的空位提示 */
+  .seedempty{color:var(--ink-3);font-size:12.5px;line-height:1.95;padding:12px 2px 14px;letter-spacing:.02em}
+
+  /* 写作：引导题是一张月白卡片 */
+  .gbar span{color:var(--ink-3)!important;letter-spacing:.2em!important}
+  .gquestion{border:1px solid var(--hair);border-radius:14px;
+    background:radial-gradient(130% 170% at 10% 0%,rgba(236,241,250,.10),rgba(236,241,250,.02) 55%,transparent);
+    padding:18px 20px 18px 46px;color:var(--ink-1);font-weight:300;letter-spacing:.03em;
+    box-shadow:0 6px 30px rgba(0,0,0,.3)}
+  .gquestion:before{content:"☾";left:16px;top:15px;font-size:20px;color:#e6ebf4;
+    text-shadow:0 0 16px rgba(236,241,250,.7)}
+  .gbar button{border:1px solid var(--hair);color:#8f99a9;border-radius:999px;font-weight:300;letter-spacing:.1em}
+  .gbar button:hover{color:var(--ink-1);border-color:var(--hair-2)}
+  .writebox textarea{min-height:220px;line-height:2}
+  #wsave.qseed{margin-top:12px;text-align:center;padding:13px 16px;border-radius:12px;
+    font-size:13px;letter-spacing:.2em;font-weight:400;color:#0b0d12;
+    background:linear-gradient(135deg,rgba(242,245,250,.95),rgba(203,211,222,.95));
+    border:1px solid rgba(255,255,255,.65);
+    box-shadow:0 4px 26px rgba(220,228,240,.18),inset 0 1px 0 #fff}
+  #wsave.qseed:hover{box-shadow:0 6px 34px rgba(236,241,250,.32)}
+  #wsave.qseed:disabled{opacity:.5}
+  .wcheck{color:#8b94a3;font-weight:300}
+  .savepath{color:#a7b0bd}
+
+  /* 问题种子、标签 */
+  .qseed{border-radius:12px;color:#a3adbb;font-weight:300;transition:all .22s}
+  .qseed:hover{transform:translateY(-1px);color:var(--ink-1);border-color:var(--hair-2);
+    background:rgba(255,255,255,.04)}
+  .qop{border:1px solid var(--hair);border-radius:999px;color:#8f99a9;padding:1px 9px}
+  .wtab{border:1px solid var(--hair);color:#8f99a9;border-radius:10px 10px 0 0;font-weight:300;letter-spacing:.1em}
+  .wtab.on{color:var(--ink-1);border-color:var(--hair-2);background:rgba(255,255,255,.05)}
+  .sec{color:#8f99a9;letter-spacing:.26em;border-bottom:1px solid var(--hair)}
+  .sec:after{content:" ◇";color:#4d5561}
+  .recb{border:1px solid var(--hair);color:#8f99a9;border-radius:999px;font-weight:300}
+  .recb:hover{color:var(--ink-1);border-color:var(--hair-2)}
+  .recb.saved{color:var(--ink-1)}
+  .evb{border:1px solid var(--hair);border-radius:999px;color:#a3adbb;background:rgba(255,255,255,.03);font-weight:300}
+  .evb:hover{color:var(--ink-1);border-color:var(--hair-2)}
+  .ctxbar,.qstat,.qw,.qs{font-weight:300}
+  .qt{font-family:"Microsoft YaHei Light","Microsoft YaHei",sans-serif;font-weight:300;color:var(--ink-1)}
+  .hl{font-family:"Microsoft YaHei Light","Microsoft YaHei",sans-serif;font-weight:300;color:var(--ink-1)}
+  .qev,.cu{border-left-color:rgba(236,241,250,.4);background:rgba(255,255,255,.03)}
+  .chainnext{border-color:var(--hair);background:rgba(255,255,255,.03)}
+  .chainnext .cnq{color:var(--ink-2)}
+  .chainnext button{background:rgba(255,255,255,.07);border:1px solid var(--hair-2);color:var(--ink-1)}
+
+  /* 主题图例：细线玻璃 */
+  #legend{border:1px solid var(--hair);border-radius:14px;background:rgba(4,6,10,.55);
+    backdrop-filter:blur(14px);box-shadow:0 10px 34px rgba(0,0,0,.3)}
+  #legend:before{content:"C O N S T E L L A T I O N S";color:#6d7684;letter-spacing:.12em;font-weight:300}
+  #legend .lg{color:#8f99a9;font-weight:300;border-radius:8px}
+  #legend .lg:hover{color:var(--ink-1);border-color:var(--hair);background:rgba(255,255,255,.04)}
+  #legend .lg.on{color:var(--ink-1);border-color:var(--hair-2);background:rgba(255,255,255,.07);
+    box-shadow:0 0 16px rgba(236,241,250,.08)}
+
+  /* 空库提示：一句斜体，几粒星 */
+  #emptyhint{bottom:112px;color:var(--ink-2);font-weight:300;letter-spacing:.08em;line-height:2.1;
+    text-shadow:none}
+  #emptyhint:before{content:"☾　✦　✧";display:block;font-size:17px;letter-spacing:.5em;
+    color:#e6ebf4;margin-bottom:12px;text-shadow:0 0 20px rgba(236,241,250,.6)}
+  #emptyhint:after{content:"Fall into your own stellar sea";display:block;
+    font:italic 300 16px var(--serif);letter-spacing:.03em;color:#8c96a6;margin-top:10px}
+  #tip{color:#5d6673;font-weight:300;letter-spacing:.14em}
+  #tip{bottom:16px}
+  #acts{bottom:52px}
+  .err{color:#e0a9a0}
+
+  /* ── 精修层 v3（2026-12-10）────────────────────────────
+     从参考图上提炼的四条构图法，按自己的界面重新组合，不搬元素：
+     ① 一个元素只有一层形状（胶囊不再套胶囊）
+     ② 层级靠字重·字距·透明度，不靠颜色
+     ③ 标签 = 中文 + 拉丁小字 + 一道细线延伸
+     ④ 让界面"活"的是几粒呼吸的小光点，不是大动画
+  */
+
+  /* 标题旁一枚小月亮，替掉原先浮在中景的那颗大月亮 */
+  #moonfx{left:26px;top:18px;width:36px;height:36px;opacity:1}
+  #hud b{padding-left:46px}
+  #hud b:after{letter-spacing:.16em;margin-top:7px}
+
+  /* 底部：两枚按钮，各自一层，谁也不是谁的容器 */
+  #acts{gap:18px;padding:0;border:0;background:none;
+    box-shadow:none;backdrop-filter:none}
+  #acts button{padding:11px 26px;letter-spacing:.2em;border-radius:999px;font-size:12.5px}
+  #acts button[data-kind="__ask"].primary{color:#0a0c11}
+  #acts button[data-kind="__ask"].primary:before{content:none}
+  #acts button[data-kind="__write"].primary{background:rgba(5,7,11,.55);color:var(--ink-1);
+    box-shadow:inset 0 0 0 1px var(--hair-2);backdrop-filter:blur(12px)}
+  #acts button[data-kind="__write"].primary:hover{background:rgba(255,255,255,.07);
+    box-shadow:inset 0 0 0 1px rgba(240,244,250,.62),0 0 26px rgba(230,236,246,.16)}
+
+  /* 主题图例：一行标题（呼吸信号点）+ 行项目 + 底部低频动作 */
+  #legend{padding:13px 13px 9px;border-radius:10px;overflow:visible}
+  #legend:before{content:none}
+  .lghead{display:flex;align-items:center;gap:7px;padding:0 1px 9px;margin-bottom:5px;
+    border-bottom:1px solid var(--hair);color:#9aa4b1;font-size:11.5px;letter-spacing:.34em;
+    font-weight:300}
+  .lghead em{font-style:normal;font-family:var(--serif);font-size:9.5px;letter-spacing:.26em;
+    color:#565f6c;margin-left:1px}
+  .lghead .sig{margin-left:auto;display:flex;gap:4px;align-items:center}
+  .lghead .sig b{display:block;width:3px;height:3px;border-radius:50%;background:#dfe5ee;
+    opacity:.2;animation:breathe 3.8s ease-in-out infinite}
+  .lghead .sig b:nth-child(2){animation-delay:1.3s}
+  .lghead .sig b:nth-child(3){animation-delay:2.6s}
+  @keyframes breathe{
+    0%,100%{opacity:.18;box-shadow:0 0 0 rgba(236,241,250,0)}
+    50%{opacity:.95;box-shadow:0 0 7px rgba(236,241,250,.85)}}
+  #legend .lg{border:0;border-radius:0;padding:6px 1px;background:none;box-shadow:none}
+  #legend .lg:hover{background:none;border:0;color:var(--ink-1)}
+  #legend .lg.on{background:none;border:0;box-shadow:none;color:var(--ink-1)}
+  #legend .lg.on:before{content:"「";color:#78818f;letter-spacing:0;margin-right:2px}
+  #legend .lg.on:after{content:"」";color:#78818f;letter-spacing:0;margin-left:1px}
+  #legend .lg i{font-size:10px;color:#59626f;letter-spacing:.04em}
+  .lgfoot{display:flex;gap:16px;margin-top:9px;padding-top:9px;border-top:1px solid var(--hair)}
+  .lgfoot button{background:none;border:0;padding:0;color:#6f7885;font-size:11px;
+    letter-spacing:.16em;font-weight:300;cursor:pointer;transition:color .2s}
+  .lgfoot button:hover{color:var(--ink-1)}
+  .lgfoot button[disabled]{opacity:.4;cursor:default}
+
+  /* 面板顶部三行：标签 + 细线，不再用方框 */
+  .tabrow{display:flex;border-bottom:1px solid var(--hair);margin:0 0 18px}
+  .wtab{background:none;border:0;border-radius:0;padding:6px 0 10px;margin-right:26px;
+    color:#79838f;font-size:12.5px;letter-spacing:.22em;font-weight:300;position:relative;
+    transition:color .2s}
+  .wtab:hover{color:var(--ink-2)}
+  .wtab.on{background:none;border:0;color:var(--ink-1)}
+  .wtab.on:after{content:"";position:absolute;left:0;right:0;bottom:-1px;height:1px;
+    background:rgba(240,244,250,.7)}
+  .ctxbar{font-size:11.5px;letter-spacing:.16em;color:#6d7684;padding:0 0 11px;
+    border-bottom:1px solid var(--hair);margin:0 0 15px}
+  .ctxbar b{color:var(--ink-2);font-weight:400;letter-spacing:.06em}
+  .scopebtn{border:0;border-bottom:1px solid transparent;color:#6d7684;font-size:11px;
+    letter-spacing:.16em;padding:0 2px 2px;margin-left:14px;background:none;cursor:pointer;
+    transition:all .2s}
+  .scopebtn:hover{color:var(--ink-1);border-bottom-color:var(--hair-2)}
+  .chainrow{margin:0 0 18px;font-size:11.5px;letter-spacing:.16em;color:#6d7684}
+  .chainrow select{background:none;border:0;border-bottom:1px solid var(--hair);border-radius:0;
+    padding:3px 2px 4px;color:var(--ink-2);font-size:12px;letter-spacing:.04em;outline:none}
+  .chainrow select:focus{border-bottom-color:var(--hair-2)}
+  .chainrow .savechain{border:0;border-bottom:1px solid transparent;background:none;
+    color:#6d7684;font-size:11px;letter-spacing:.14em;padding:0 0 2px;cursor:pointer}
+  .chainrow .savechain:hover{color:var(--ink-1);border-bottom-color:var(--hair-2)}
+
+  /* 问笔记的种子：一行一条，靠细线分节，不用卡片 */
+  .qseed{border:0;border-bottom:1px solid var(--hair);border-radius:0;background:none;
+    padding:11px 1px;margin:0;color:#8f99a7;font-size:12.5px;line-height:1.75;
+    letter-spacing:.02em;transition:color .2s,border-color .2s}
+  .qseed:hover{background:none;border-bottom-color:var(--hair-2);color:var(--ink-1);
+    transform:none}
+  .qop{border:0;border-radius:0;background:none;padding:0;margin-right:10px;
+    font-size:9.5px;letter-spacing:.26em;color:#79828f}
+  .qop:before{content:"「"}.qop:after{content:"」"}
+
+  /* 记录面板的引导题：一行轻提示，不做卡片、不做大框 */
+  .gline{display:flex;align-items:baseline;gap:10px;margin:0 0 14px;
+    font-size:12.5px;line-height:1.85;letter-spacing:.03em;color:#8a93a0}
+  .gline .gm{font-size:10px;color:#a7b0bd;opacity:.8;letter-spacing:0}
+  .gline #gq{flex:1;color:#939dab;font-weight:300;transition:opacity .16s}
+  .gline #gqbtn{background:none;border:0;padding:0;color:#59626f;font-size:10px;
+    letter-spacing:.18em;cursor:pointer;transition:color .2s}
+  .gline #gqbtn:hover{color:var(--ink-1)}
+  .writebox{position:relative}
+  .writebox textarea{border-radius:12px;padding:17px 18px;min-height:40vh;line-height:2;
+    background:
+      radial-gradient(120% 90% at 6% 0%,rgba(238,243,252,.075),rgba(238,243,252,0) 62%),
+      radial-gradient(circle at 86% 22%,rgba(238,243,252,.22) 0 1px,transparent 1.8px),
+      radial-gradient(circle at 70% 64%,rgba(238,243,252,.18) 0 1px,transparent 1.8px),
+      radial-gradient(circle at 34% 38%,rgba(238,243,252,.14) 0 1px,transparent 1.8px),
+      radial-gradient(circle at 52% 86%,rgba(238,243,252,.16) 0 1px,transparent 1.8px),
+      rgba(255,255,255,.05)}
+  /* 正文框四角：一道细角标，聚焦时才亮——比给整框描边更轻 */
+  .tbox{position:relative}
+  .tbox:before,.tbox:after{content:"";position:absolute;width:14px;height:14px;
+    pointer-events:none;border:0 solid rgba(238,243,252,.32);transition:border-color .25s}
+  .tbox:before{left:7px;top:7px;border-left-width:1px;border-top-width:1px;border-top-left-radius:7px}
+  .tbox:after{right:7px;bottom:7px;border-right-width:1px;border-bottom-width:1px;
+    border-bottom-right-radius:7px}
+  .tbox:focus-within:before,.tbox:focus-within:after{border-color:rgba(248,251,255,.62)}
+  .writebox input.wt{border-radius:12px;padding:12px 15px}
+
+  @media(max-width:760px){#moonfx{display:none}#hud b{padding-left:0}}
+
+  /* ── 精修层 v4（2026-12-10 傍晚）────────────────────────────
+     当时指出的三处"太暗"其实是一个病：把"次要"读成了"看不见"。
+     做法：把地板统一抬到能一眼读到的亮度，空的地方用细线／小字／一粒光点补，
+     不加颜色、不加框套框，免得又变回游戏感。
+  */
+
+  /* ① 记录此刻：白色细线自己发光（比问笔记轻，但不是暗） */
+  #acts button[data-kind="__write"].primary{
+    background:rgba(6,8,12,.5);
+    box-shadow:inset 0 0 0 1px rgba(247,250,255,.78),
+               0 0 16px rgba(236,241,250,.20),
+               0 0 44px rgba(236,241,250,.09)}
+  #acts button[data-kind="__write"].primary:hover{
+    background:rgba(255,255,255,.08);
+    box-shadow:inset 0 0 0 1px rgba(255,255,255,.95),
+               0 0 26px rgba(242,246,252,.36),
+               0 0 66px rgba(236,241,250,.14)}
+
+  /* ② 输入区整体抬亮一档：能看清边界，不再像黑洞 */
+  #askrow input,#askrow2 input,.writebox input.wt,.writebox textarea{
+    background:rgba(255,255,255,.058);
+    border:1px solid rgba(228,234,246,.27);
+    color:#e9eef6}
+  .writebox textarea{background:
+      radial-gradient(130% 120% at 6% 0%,rgba(238,243,252,.07),rgba(238,243,252,.012) 52%,transparent 78%),
+      rgba(255,255,255,.05);
+    border-color:rgba(228,234,246,.24)}
+  #askrow input::placeholder,#askrow2 input::placeholder,.writebox ::placeholder{color:#828c9a}
+  #askrow input:focus,#askrow2 input:focus,.writebox input:focus,.writebox textarea:focus{
+    border-color:rgba(240,244,252,.62);background:rgba(255,255,255,.075);
+    box-shadow:0 0 0 3px rgba(236,241,250,.10),0 0 30px rgba(236,241,250,.10)}
+
+  /* ③ 问笔记的种子：标签和正文都抬到能读，且标签对齐成列（对齐本身就是设计） */
+  .qseed{color:#c1cad6;font-size:12.8px;padding:13px 2px;letter-spacing:.02em}
+  .qseed:hover{color:#f3f7fc;border-bottom-color:rgba(240,244,252,.55);
+    background:linear-gradient(90deg,rgba(255,255,255,.05),rgba(255,255,255,0) 72%)}
+  .qop{display:inline-block;min-width:3.4em;font-size:10px;letter-spacing:.2em;
+    color:#b2bdcb;margin-right:12px;vertical-align:1px}
+  .qop:before,.qop:after{color:#8b96a5}
+
+  /* ④ 记录面板：链条以下是空的，用细线与小字把空处安顿好 */
+  .gline{margin-bottom:9px}
+  .writebox{position:relative;padding-top:14px}
+  .writebox:before{content:"";position:absolute;left:0;right:0;top:0;height:1px;
+    background:linear-gradient(90deg,rgba(238,243,252,.34),rgba(238,243,252,.10) 45%,transparent)}
+  .wcheck{color:#9aa4b1}
+  .wcheck input{accent-color:#cfd7e3}
+
+  /* ── 问题库与回望（2026-12-10）────────────────────────────
+     问句只固定说法，答案照样走检索＋逐字引文。
+     问过的题在列表里点亮（✦ 代替「」），右边留一个日期 —— 扫一眼就知道这条回过了。 */
+  .qcats{display:flex;gap:2px;overflow-x:auto;margin:0 0 9px;
+    scrollbar-width:none;-ms-overflow-style:none}
+  .qcats::-webkit-scrollbar{display:none}
+  .qcats button{flex:none;background:none;border:0;border-bottom:1px solid transparent;
+    color:#868f9d;font:inherit;font-size:12px;letter-spacing:.1em;padding:5px 8px 6px;
+    cursor:pointer;transition:color .2s,border-color .2s;white-space:nowrap}
+  .qcats button:hover{color:#c8d2df}
+  .qcats button.on{color:#f0f3f8;border-bottom-color:rgba(240,244,250,.55)}
+  .qbar{display:flex;justify-content:space-between;align-items:baseline;margin:0 0 8px}
+  .qbar button{background:none;border:0;border-bottom:1px solid transparent;color:#79828f;
+    font:inherit;font-size:11px;letter-spacing:.16em;padding:0 0 2px;cursor:pointer;
+    transition:color .2s,border-color .2s}
+  .qbar button:hover{color:#f0f3f8;border-bottom-color:var(--hair-2)}
+  .qbar button.on{color:#f0f3f8;border-bottom-color:var(--hair-2)}
+  .qbar .qcnt{color:#5b636f;font-size:10.5px;letter-spacing:.1em}
+  .qseed{display:flex;align-items:baseline}
+  .qseed .qtxt{flex:1;min-width:0}
+  .qseed .qwhen{flex:none;margin-left:11px;font:italic 300 10px var(--serif);
+    letter-spacing:.08em;color:#5b636f}
+  .qseed.asked{color:#e2e8f1}
+  .qseed.asked .qop:before{content:"✦";color:#eef2f9;margin-right:5px;letter-spacing:0}
+  .qseed.asked .qop:after{content:""}
+  .histhead{font-size:11px;letter-spacing:.14em;color:#79828f;margin:2px 0 12px}
+  .histnote{margin:18px 0 18px;padding:12px 0 12px 14px;border-left:1px solid rgba(236,241,250,.3);
+    font-size:11.5px;line-height:1.9;color:#98a2b0;letter-spacing:.03em}
+  .histnote b{color:#e6ecf5;font-weight:300}
+  .histnote button{background:none;border:0;border-bottom:1px solid var(--hair-2);
+    color:#dfe5ee;font:inherit;font-size:11.5px;letter-spacing:.1em;padding:0 0 1px;
+    cursor:pointer;margin-top:6px}
+  .histnote button:hover{color:#fff;border-bottom-color:#fff}
+  /* 本库两条来源：现成（规则题，秒出）· 生成（模型读库出题，一次十几秒） */
+  .qseg{display:inline-flex;gap:9px;margin-right:11px}
+  .qseg button{font-size:10.5px;letter-spacing:.14em;color:#5f6875}
+  .qseg button.on{color:#eef2f9;border-bottom-color:rgba(240,244,252,.5)}
+  .qgennote{display:block;margin:-2px 0 9px;font-size:10.5px;letter-spacing:.05em;
+    color:#5f6875;line-height:1.8}
+  .qgennote button{background:none;border:0;border-bottom:1px solid var(--hair);
+    color:#a7b2c1;font:inherit;font-size:10.5px;letter-spacing:.08em;
+    padding:0 0 1px;cursor:pointer;margin-left:6px}
+  .qgennote button:hover{color:#fff;border-bottom-color:#fff}
+  .seedwait{padding:16px 0;font-size:11.5px;line-height:1.95;color:#8d97a5;letter-spacing:.03em}
+  /* 回望里的链路：一条链一道竖线，步子挂在线上 */
+  .hgroup{margin:0 0 20px}
+  .hgroup .hgname{font-size:10.5px;letter-spacing:.14em;color:#6d7684;margin:0 0 4px}
+  .hgroup .hgname b{color:#e6ecf5;font-weight:300;letter-spacing:.08em}
+  .hgroup .hstep{margin-left:1px;border-left:1px solid rgba(236,241,250,.14);padding-left:12px}
+  .hgroup .qseed{width:100%}
+  .hstepno{flex:none;margin-right:9px;font:italic 300 10px var(--serif);
+    letter-spacing:.1em;color:#5f6875}
+  /* 回放时的链路进度：走过的那几步亮着，现在是实心 */
+  .chainprog{font-size:10.5px;letter-spacing:.14em;color:#5f6875;margin:0 0 7px}
+  .chainprog b{color:#eef2f9;font-weight:300}
+  .chainprog .cg{color:#464e5a;margin:0 2px;font-size:9px}
+  .chainprog .cg.done{color:#9fb0c8}
+  .chainprog .cg.now{color:#eef2f9}
+  #writeview:after{content:"EVERY WORD BECOMES A STAR";display:block;margin:20px 0 4px;
+    text-align:center;font:italic 300 10px var(--serif);letter-spacing:.34em;color:#5f6875}
+  #writeview:before{content:"";display:block;height:1px;margin:26px 0 0;
+    background:linear-gradient(90deg,transparent,rgba(238,243,252,.16),transparent)}
+</style>
+</head>
+<body>
+<canvas id="sky"></canvas>
+<canvas id="moonfx" width="208" height="208"></canvas>
+<div id="hud">
+  <b>星图</b>
+  <span id="libname" title=""></span>
+  <span id="stat">载入中…</span>
+  <a id="focuslink" href="javascript:openFolder()">打开笔记文件夹</a>
+  <a id="focuslink2" href="ask.html">专注问答 ↗</a>
+</div>
+<div id="panel">
+  <button id="back" title="返回上一页">← 返回</button>
+  <button id="close" title="关闭">×</button>
+  <header><div id="pk">阅读</div><h2 id="ntitle">—</h2></header>
+  <div id="body"></div>
+</div>
+<div id="acts">
+  <button class="primary" data-kind="__ask" title="按当前看到的内容提问">问笔记</button>
+  <button class="primary" data-kind="__write" title="不问了，直接写——一句话也算一篇">记录此刻</button>
+</div>
+<div id="emptyhint" hidden>这里还没有任何笔记。<br>点「记录此刻」写下第一篇——一句话也算，写完这里就亮一颗星。</div>
+<div id="legend"></div>
+<div id="tip">点星看笔记 · 拖动旋转 · 滚轮缩放</div>
+<script src="data.js"></script>
+<script>
+const cv = document.getElementById('sky');
+const ctx = cv.getContext('2d');
+const elStat = document.getElementById('stat');
+const panel = document.getElementById('panel');
+const elTitle = document.getElementById('ntitle');
+const elBody = document.getElementById('body');
+async function openFolder(){
+  try{ await fetch('/api/open_folder'); }catch(e){}
+}
+
+// 左上角标出当前是哪个笔记库（名字来自启动器的 libraries.json）
+fetch('/api/version').then(r=>r.json()).then(d=>{
+  if(!d || !d.lib) return;
+  const chip = document.getElementById('libname');
+  chip.textContent = d.lib;
+  chip.title = d.root || '';
+  document.title = '星图 · ' + d.lib;
+}).catch(()=>{});
+
+const elKicker = document.getElementById('pk');
+const elBack = document.getElementById('back');
+let panelBack = null;
+elBack.onclick = ()=>{ const fn = panelBack; panelBack = null; if(fn) fn(); };
+
+const TEMPLATES = [
+  { name:'北斗七星', pts:[[-1.75,-0.35],[-1.15,-0.12],[-0.5,0.20],[0.10,0.60],[0.95,0.84],[1.85,1.00],[2.75,0.78]],
+    edges:[[0,1],[1,2],[2,3],[3,0],[3,4],[4,5],[5,6]] },
+  { name:'仙后座', pts:[[-2.0,-0.45],[-1.0,0.50],[0,-0.25],[1.0,0.55],[2.0,-0.35]],
+    edges:[[0,1],[1,2],[2,3],[3,4]] },
+  { name:'猎户座', pts:[[-1.0,1.35],[0.95,1.45],[-0.55,0.15],[0.05,0.08],[0.62,0.02],[-1.15,-1.25],[0.10,-1.40],[1.25,-1.15]],
+    edges:[[0,2],[2,3],[3,4],[4,1],[2,5],[5,6],[6,7],[7,4]] },
+  { name:'天鹅座', pts:[[0.15,1.55],[0.0,0.35],[-0.1,-1.35],[-1.25,0.15],[1.30,0.30],[-0.55,-0.85]],
+    edges:[[0,1],[1,2],[3,1],[1,4],[2,5]] },
+  { name:'天鹰座', pts:[[0,0.90],[-1.20,0.15],[-1.90,-0.55],[1.25,0.20],[1.95,-0.50]],
+    edges:[[0,1],[1,2],[0,3],[3,4]] }
+];
+
+const RING_R = 420, FOCAL = 1800;
+let TPL_SC = 52;   // 星座尺寸，按组数自适应（组多时缩小，不然会互相压）
+let GS = 1;        // 星点尺寸的同步缩放
+let VSC = 1;       // 视口缩放：窗口越大，星点和星座一起放大，观感才一致
+
+let nodes=[], links=[], linkEdges=[], simEdges=[], groups=[], anchors=[], adj={}, clusterSize={};
+let spine = new Set();   // 每个星团的骨架线（最小生成树），只画这些才像星座
+const ekey=(a,b)=> a<b ? a+'|'+b : b+'|'+a;
+let W=0,H=0,dpr=1,fit=1,t=0;
+let yaw=0,pitch=0,yawT=0,pitchT=0,zoom=1;
+let drag=null,hover=null,selected=null,focusGroup=null,noteSeq=0;
+const TIP_DEFAULT = '点星看笔记 · 拖动旋转 · 滚轮缩放';
+let dust=[], dustN=0;
+
+const IMG = {};
+let ready = 0;
+
+function loadImages(cb){
+  const list = [];
+  for (let i=0;i<12;i++) list.push(['d'+i,'assets/dot'+i+'.png']);
+  let left = list.length;
+  list.forEach(([k,src])=>{
+    const im = new Image();
+    im.onload = im.onerror = ()=>{ if(--left===0) cb(); };
+    im.src = src;
+    IMG[k] = im;
+  });
+}
+
+function resize(){
+  dpr = Math.min(window.devicePixelRatio||1, 2);
+  W = cv.clientWidth || window.innerWidth;
+  H = cv.clientHeight || window.innerHeight;
+  cv.width = Math.round(W*dpr);
+  cv.height = Math.round(H*dpr);
+
+  // 1440×900 是调参基准；窗口比它大就整体放大，比它小就缩一点（不无限缩）
+  VSC = Math.max(0.92, Math.min(1.55, Math.min(W, H) / 880));
+
+  const wantN = Math.round(Math.min(2600, Math.max(760, (W*H)/620)));
+  if(!dustN || Math.abs(wantN-dustN)/Math.max(1,dustN) > 0.25) makeDust();
+}
+
+// ── 锚点：宇宙网 ────────────────────────────────────────────
+// 以前是"球壳上均匀撒一圈锚点"，结果每个团一样大、彼此等距，一眼看出是几个球。
+// 真实的大尺度结构不长这样：它是 节点(knots) + 纤维(filaments) + 空洞(voids) ——
+// 星系团挤在几条纤维的交汇处，纤维是细长的桥，其余大片区域几乎空着。
+// 所以这里：少数几个大团当节点（在体积内部、不等距、不等深），
+// 其余小团串到节点之间的桥上。有疏有密，才不像"几个一样大的球"。
+let fibers = [];      // 纤维脊：[锚点下标, 锚点下标]
+let fiberDots = [];   // 纤维上的暗星串（预计算，避免每帧重算）
+let dirs = [];        // 每团主轴（单位向量）：团沿连到它的纤维方向被拉长
+
+function _sub(a,b){ return {x:a.x-b.x, y:a.y-b.y, z:a.z-b.z}; }
+function _len(v){ return Math.hypot(v.x,v.y,v.z) || 1e-6; }
+function _unit(v){ const l=_len(v); return {x:v.x/l, y:v.y/l, z:v.z/l}; }
+function _cross(a,b){ return {x:a.y*b.z-a.z*b.y, y:a.z*b.x-a.x*b.z, z:a.x*b.y-a.y*b.x}; }
+function _perpBasis(u){          // 给轴向单位向量 → 两个与它垂直的单位向量
+  const ref = Math.abs(u.y) < 0.85 ? {x:0,y:1,z:0} : {x:1,y:0,z:0};
+  const p = _unit(_cross(u, ref));
+  const q = _cross(u, p);
+  return [p, q];
+}
+
+function makeAnchors(){
+  const n = Math.max(1, groups.length);
+  const cnt = groups.map(g => Math.max(1, clusterSize[g]||1));
+  const totalN = cnt.reduce((a,b)=>a+b,0);
+
+  // 星座尺度由"它在画面上分到多大地方"决定：锚点越稀（组少）每个星座越大。
+  TPL_SC = Math.max(34, Math.min(68, RING_R * Math.sin(Math.PI / Math.max(2, n)) * 0.66)) * VSC;
+  TPL_SC = Math.min(104, TPL_SC);
+  // 大库压缩别压太狠：0.40 会让 247 篇的星全变成针尖，下限提到 0.55
+  GS = Math.max(0.55, Math.min(1, Math.sqrt(40 / Math.max(20, totalN))));
+
+  const EX = RING_R*0.84, EY = RING_R*0.58, EZ = RING_R*0.70;
+  const avgN = totalN / n;
+  // 领地半径按人数拉出真实差距：小团就该小，不再人人 0.85 起步
+  const rad = cnt.map(c => TPL_SC * Math.max(0.34, Math.min(1.00, 0.55*Math.sqrt(c/avgN))));
+
+  // ── 锚点：整面铺开，但不均匀 ────────────────────────────────
+  // 原来的毛病是"等距 + 等大"，一眼看出是几个球。这里保住整面铺开（画面才不空），
+  // 但三件事一起打散：间距（横向抖动）、深度（不是贴一层壳）、大小（按人数幂律）。
+  // 深度尤其重要 —— 真实星系图里星团有远有近，投影出来大小和亮度都不一样。
+  const order = cnt.map((c,i)=>i).sort((a,b)=>cnt[b]-cnt[a]);
+  const seq = [];
+  for(let k=0;k<n;k++) seq.push(k%2===0 ? order[Math.floor(k/2)] : order[n-1-Math.floor(k/2)]);
+
+  anchors = new Array(n);
+  dirs = new Array(n);
+  fibers = [];
+
+  if(n === 1){
+    anchors[0] = {x:0,y:0,z:0};
+    dirs[0] = {x:0,y:1,z:0};
+    return;
+  }
+
+  const gold = Math.PI*(3-Math.sqrt(5));
+  const gap = RING_R * Math.sin(Math.PI/Math.max(2,n));   // 相邻锚点的"标准间距"
+
+  for(let k=0;k<n;k++){
+    const gi = seq[k];
+    const y  = 1 - (k/(n-1))*1.72;
+    const rr = Math.sqrt(Math.max(0.0001, 1-y*y));
+    const th = k*gold;
+    // 深度 0.58~1.0 跳动：前后层次错开，投影后大小、亮度都不同
+    const depth = 0.58 + 0.42*Math.abs(Math.sin(k*2.31+0.7));
+    // 横向抖动：把等距打散（最多偏 ±0.4 个间距）
+    const jx = Math.sin(k*4.71+1.3)*gap*0.40;
+    const jy = Math.sin(k*7.33+0.4)*gap*0.34;
+    const jz = Math.cos(k*5.91+2.1)*gap*0.40;
+    // 0.78：把整面收小一点，让相邻团的晕互相压上。
+    // 团一旦各自为政、彼此留一圈黑，就一定"数得出几个团"；晕叠在一起才连成一片。
+    const SHRINK = 0.78;
+    anchors[gi] = {
+      x: (Math.cos(th)*rr*EX*depth)*SHRINK + jx*SHRINK,
+      y: (y*EY*depth)*SHRINK + jy*SHRINK,
+      z: (Math.sin(th)*rr*EZ*depth)*SHRINK + jz*SHRINK
+    };
+  }
+
+  // 主轴 + 纤维：每个团指向离它最近的那个团 —— 真实纤维就是把这个团接到那个团。
+  // 去重后大约 7~9 条，正好够铺一张稀疏的网，不会变成一堆乱线。
+  const seenF = new Set();
+  for(let i=0;i<n;i++){
+    let best=null, bd=1e9;
+    for(let j=0;j<n;j++){
+      if(i===j) continue;
+      const d=_len(_sub(anchors[i], anchors[j]));
+      if(d<bd){ bd=d; best=j; }
+    }
+    if(best===null){ dirs[i]={x:0,y:1,z:0}; continue; }
+    dirs[i] = _unit(_sub(anchors[best], anchors[i]));
+    const key = Math.min(i,best)+'|'+Math.max(i,best);
+    if(!seenF.has(key)){ seenF.add(key); fibers.push([i,best]); }
+  }
+
+  // 轻斥力：抖动之后个别团可能压在一起，推开但别推散
+  for(let it=0; it<120; it++){
+    let moved = 0;
+    for(let i=0;i<n;i++) for(let j=i+1;j<n;j++){
+      const A=anchors[i], B=anchors[j];
+      const dx=A.x-B.x, dy=A.y-B.y, dz=A.z-B.z;
+      const d=Math.hypot(dx,dy,dz)||1;
+      const need=(rad[i]+rad[j])*0.58;
+      if(d<need){
+        const p=(need-d)/d*0.28;
+        A.x+=dx*p; A.y+=dy*p; A.z+=dz*p;
+        B.x-=dx*p; B.y-=dy*p; B.z-=dz*p;
+        moved++;
+      }
+    }
+    if(!moved) break;
+  }
+
+  // 纤维不是一根线，是一串暗淡的小星系。沿桥撒点 —— 断断续续才像真的，
+  // 画直线会立刻露馅（一条穿过半个画面的笔直长线，一看就是人画的）。
+  fiberDots = [];
+  for(const fb of fibers){
+    const A=anchors[fb[0]], B=anchors[fb[1]];
+    if(!A||!B) continue;
+    const L = _len(_sub(B,A));
+    // 只铺桥的中段（0.22~0.80）：两端是团本身，那里不该再撒碎点
+    const m = Math.max(8, Math.min(30, Math.round(L*0.56/10)));
+    for(let i=1;i<m;i++){
+      const tt = 0.16 + 0.68*(i/m) + (Math.sin(i*7.31+fb[1])*0.015);
+      const j1 = Math.sin(i*12.9898 + fb[0]*78.233);
+      const j2 = Math.sin(i*39.346 + fb[1]*11.135);
+      fiberDots.push({
+        x: A.x+(B.x-A.x)*tt + j1*9,
+        y: A.y+(B.y-A.y)*tt + j2*9,
+        z: A.z+(B.z-A.z)*tt + j1*6,
+        r: 0.95 + Math.abs(j2)*1.7,
+        a: 0.26 + Math.abs(j1)*0.34
+      });
+    }
+  }
+}
+
+// 簇内布局：真实双链当弹簧，其余靠斥力推开，再弱弱地朝锚点收。
+// 结果就是"关系近的星挨在一起"，形状由关系决定，不再套模板。
+function layout(){
+  spine.clear();
+  const per={};
+  for(const nd of nodes) (per[nd.group]||(per[nd.group]=[])).push(nd);
+
+  groups.forEach((g,gi)=>{
+    const list = per[g]||[];
+    const a = anchors[gi]||{x:0,y:0,z:0};
+    const n = list.length;
+    if(!n) return;
+
+    // 团的体积按人数拉开：大团真的比小团大一圈（星系团质量分布本来就是幂律）
+    const avgN = Math.max(1, nodes.length / Math.max(1, groups.length));
+    const R = TPL_SC * Math.max(0.34, Math.min(1.35, 0.80*Math.pow(n/avgN, 0.75)));
+    list.sort((p,q)=>(q.words||0)-(p.words||0));
+
+    const idxOf = {};
+    list.forEach((nd,i)=>idxOf[nd.id]=i);
+
+    // 初始撒点：中心密、边缘稀（真实密度是 r^-γ，不是均匀球壳）。
+    // pow(random,0.62) 让半径偏小 → 核心挤成一团亮核，外圈才是散的成员星。
+    const P = list.map((nd,i)=>{
+      if(nd.x!==undefined) return {x:nd.x, y:nd.y, z:nd.z};
+      const u = Math.pow(Math.random(), 0.62);
+      const y = n===1 ? 0 : 1-(i/(n-1))*2;
+      const rr = Math.sqrt(Math.max(0,1-y*y));
+      const th = i*2.39996;
+      return {x:a.x+Math.cos(th)*rr*R*0.95*u, y:a.y+y*R*0.95*u, z:a.z+Math.sin(th)*rr*R*0.60*u};
+    });
+
+    const E = [];
+    for(const e of linkEdges){
+      const i = idxOf[e.a.id], j = idxOf[e.b.id];
+      if(i!==undefined && j!==undefined) E.push([i,j]);
+    }
+
+    const L = Math.max(TPL_SC*0.60, R*0.76);
+    for(let it=0; it<150; it++){
+      for(let i=0;i<n;i++) for(let j=i+1;j<n;j++){
+        let dx=P[i].x-P[j].x, dy=P[i].y-P[j].y, dz=P[i].z-P[j].z;
+        let d2 = dx*dx+dy*dy+dz*dz;
+        if(d2 < 1e-4){ dx=(Math.random()-.5)*3; dy=(Math.random()-.5)*3; d2=dx*dx+dy*dy+1; }
+        const d = Math.sqrt(d2);
+        if(d > R*2.4) continue;
+        const f = (L*L*0.48)/d2;
+        const ux=dx/d, uy=dy/d, uz=dz/d;
+        P[i].x+=ux*f; P[i].y+=uy*f; P[i].z+=uz*f;
+        P[j].x-=ux*f; P[j].y-=uy*f; P[j].z-=uz*f;
+      }
+      for(let k=0;k<E.length;k++){
+        const i=E[k][0], j=E[k][1];
+        const dx=P[j].x-P[i].x, dy=P[j].y-P[i].y, dz=P[j].z-P[i].z;
+        const d = Math.sqrt(dx*dx+dy*dy+dz*dz) || 1;
+        const f = (d-L)*0.13;
+        const ux=dx/d, uy=dy/d, uz=dz/d;
+        P[i].x+=ux*f; P[i].y+=uy*f; P[i].z+=uz*f;
+        P[j].x-=ux*f; P[j].y-=uy*f; P[j].z-=uz*f;
+      }
+      for(let i=0;i<n;i++){
+        P[i].x += (a.x-P[i].x)*0.015;
+        P[i].y += (a.y-P[i].y)*0.015;
+        P[i].z += (a.z-P[i].z)*0.015;
+      }
+    }
+
+    // 收口：个别星被推到很远会在骨架里拖长线，压回来。
+    // 但只压亮星 —— 暗星放在外围当"晕"。团的边界是靠暗星一点点稀下去的，
+    // 不是一刀切成一个球，否则一眼就能数出"这儿一团、那儿一团"。
+    for(let i=0;i<n;i++){
+      const w = list[i].words || 80;
+      const kk = Math.min(1, Math.max(0, (Math.log2(w + 1) - 5.2) / 6.8));
+      const lim = R*(1.75 - 0.75*kk);      // 大星 1.0R，小星 1.75R
+      const dx=P[i].x-a.x, dy=P[i].y-a.y, dz=P[i].z-a.z;
+      const d = Math.sqrt(dx*dx+dy*dy+dz*dz);
+      if(d > lim && d > 1e-4){
+        const s2 = lim/d;
+        P[i].x = a.x + dx*s2; P[i].y = a.y + dy*s2; P[i].z = a.z + dz*s2;
+      }
+    }
+
+    // 团不是球：真实星系团是三轴椭球，主轴顺着连到它的纤维方向
+    // （物质沿纤维流进来，团就被那个方向拉长）。但也不能压成一张饼——
+    // 沿轴 1.24、垂直 0.86，看得出方向，又不塌。
+    const ax = dirs[gi] || {x:0,y:1,z:0};
+    const K1 = 1.24, K2 = 0.86;
+    for(let i=0;i<n;i++){
+      const dx=P[i].x-a.x, dy=P[i].y-a.y, dz=P[i].z-a.z;
+      const pr = dx*ax.x + dy*ax.y + dz*ax.z;          // 沿轴分量
+      const px = dx - pr*ax.x, py = dy - pr*ax.y, pz = dz - pr*ax.z;
+      P[i].x = a.x + ax.x*pr*K1 + px*K2;
+      P[i].y = a.y + ax.y*pr*K1 + py*K2;
+      P[i].z = a.z + ax.z*pr*K1 + pz*K2;
+    }
+
+    list.forEach((nd,i)=>{
+      nd.tx=P[i].x; nd.ty=P[i].y; nd.tz=P[i].z;
+      if(nd.x===undefined){ nd.x=nd.tx; nd.y=nd.ty; nd.z=nd.tz; }
+    });
+
+    // 星座骨架：在这团的星点之间取最短的连接串成一棵树，只画它，
+    // 一个团才有一个能看出形状的轮廓；其余双链退到底噪。
+    // 只让最亮的十几颗连骨架：真实星座图录也是"亮星连线，暗星只当背景点"。
+    // 把每颗星都连起来就成了网，一密就变成细线堆。
+    const M = Math.min(n, 10);
+    const bright = [];
+    for(let i=0;i<M;i++) bright.push(i);      // list 已按字数降序
+    const cand = [];
+    for(let x=0;x<bright.length;x++) for(let y=x+1;y<bright.length;y++){
+      const i=bright[x], j=bright[y];
+      const dx=P[i].x-P[j].x, dy=P[i].y-P[j].y, dz=P[i].z-P[j].z;
+      cand.push([dx*dx+dy*dy+dz*dz, i, j]);
+    }
+    cand.sort((x,y)=>x[0]-y[0]);
+    // 太长的连接不画：否则一两个离群的星会把骨架拖出一条尾巴
+    const cap = (TPL_SC*1.15)*(TPL_SC*1.15);
+    const par = list.map((_,i)=>i);
+    const find = k => { while(par[k]!==k){ par[k]=par[par[k]]; k=par[k]; } return k; };
+    for(const c of cand){
+      if(c[0] > cap) break;
+      const i=c[1], j=c[2];
+      const ri=find(i), rj=find(j);
+      if(ri===rj) continue;
+      par[ri]=rj;
+      spine.add(ekey(list[i].id, list[j].id));
+    }
+  });
+  fitFit();
+}
+
+function fitFit(){
+  let mx=1,my=1;
+  for(const n of nodes){ if(n.tx===undefined) continue;
+    mx=Math.max(mx,Math.abs(n.tx)); my=Math.max(my,Math.abs(n.ty)); }
+  fit = Math.min((W*0.50)/mx,(H*0.50)/my);
+}
+
+async function boot(){
+  // 有服务就实时读库；双击打开（file://）读不到磁盘，用内置快照
+  let g = null;
+  if(location.protocol !== 'file:'){
+    try{
+      const r = await fetch('/api/graph');
+      if(r.ok) g = await r.json();
+    }catch(e){}
+  }
+  if(!g) g = (window.__DATA__||{}).graph;
+  if(!g) { elStat.textContent='没有数据'; return; }
+  groups = g.groups||[];
+  nodes = (g.nodes||[]).map(n=>Object.assign({},n,{ph:Math.random()*6.28}));
+
+  const byId = {};
+  clusterSize = {};
+  nodes.forEach(n=>{
+    byId[n.id]=n; adj[n.id]=[];
+    clusterSize[n.group] = (clusterSize[n.group]||0) + 1;
+  });
+
+  linkEdges = []; simEdges = [];
+  for(const e of (g.edges||[])){
+    const a = byId[e.source], b = byId[e.target];
+    if(!a || !b) continue;
+    (e.type === 'sim' ? simEdges : linkEdges).push({a, b, w: e.w||1});
+  }
+  links = linkEdges.concat(simEdges);
+  linkEdges.forEach(e=>{ adj[e.a.id].push(e.b.id); adj[e.b.id].push(e.a.id); });
+
+  makeAnchors(); layout();
+  // 星尘要跟着结构撒：锚点算完再重建一次（resize 里的那次早于锚点）
+  makeDust();
+  const total = g.total || nodes.length;
+  elStat.textContent = total + ' 篇 · ' + groups.length +
+      (g.clustered ? ' 个主题' : ' 个文件夹（还没让 AI 分类）');
+  buildLegend();
+  updateEmptyState();
+
+  // 从个人图谱点「只看这一块」跳进来：&t=主题名 直接聚焦那个星座
+  const tq = new URLSearchParams(location.search).get('t');
+  if(tq && (groups||[]).indexOf(tq) >= 0) setFocus(tq);
+
+  // 调参用：URL 带 debug 时把布局数值写进标题，无头浏览器可以抓
+  if(location.search.indexOf('debug') >= 0){
+    const inf = groups.map((gname,gi)=>{
+      const arr = nodes.filter(n=>n.group===gname);
+      const a = anchors[gi] || {x:0,y:0,z:0};
+      let mx = 0;
+      for(const n of arr) mx = Math.max(mx, Math.hypot(n.tx-a.x, n.ty-a.y, n.tz-a.z));
+      return gname.slice(0,4)+'='+arr.length+'/'+Math.round(mx);
+    });
+    let px=0, py=0;
+    for(const n of nodes){
+      const s = project(n.tx, n.ty, n.tz);
+      px = Math.max(px, Math.abs(s.x - W/2));
+      py = Math.max(py, Math.abs(s.y - H/2));
+    }
+    document.title = 'DBG|SC='+Math.round(TPL_SC)+'|GS='+GS.toFixed(2)+'|VSC='+VSC.toFixed(2)+'|fit='+fit.toFixed(3)+
+      '|reach='+Math.round(px)+'x'+Math.round(py)+'|wh='+W+'x'+H+'|'+inf.join(',');
+  }
+}
+
+function project(x,y,z){
+  const cy=Math.cos(yaw), sy=Math.sin(yaw);
+  const x1 = x*cy - z*sy, z1 = x*sy + z*cy;
+  const cp=Math.cos(pitch), sp=Math.sin(pitch);
+  const y2 = y*cp - z1*sp, z2 = y*sp + z1*cp;
+  const persp = FOCAL/Math.max(400, FOCAL+z2);
+  const s = fit*persp*zoom;
+  return {x:W/2+x1*s, y:H/2+y2*s, s:persp*zoom, z:z2};
+}
+
+function drawBackdrop(){
+  // 背景不用图，纯代码画：近黑底 + 两团极淡的宇宙色渐变 + 暗角
+  const ox = -yaw*7, oy = -pitch*5;
+  const R = Math.max(W,H)*0.92;
+
+  ctx.globalCompositeOperation='source-over';
+  ctx.globalAlpha = 1;
+  ctx.fillStyle = '#04060b';
+  ctx.fillRect(0,0,W,H);
+
+  // 深蓝团（左上）
+  const cx1 = W*0.30+ox, cy1 = H*0.26+oy;
+  let g = ctx.createRadialGradient(cx1,cy1,0,cx1,cy1,R);
+  g.addColorStop(0,   'rgba(34,48,92,0.40)');
+  g.addColorStop(0.42,'rgba(18,27,54,0.16)');
+  g.addColorStop(1,   'rgba(4,6,11,0)');
+  ctx.fillStyle=g; ctx.fillRect(0,0,W,H);
+
+  // 暗紫团（右下）
+  const cx2 = W*0.80+ox*1.6, cy2 = H*0.78+oy*1.6;
+  g = ctx.createRadialGradient(cx2,cy2,0,cx2,cy2,R*0.78);
+  g.addColorStop(0,   'rgba(48,34,74,0.26)');
+  g.addColorStop(0.5, 'rgba(26,20,44,0.10)');
+  g.addColorStop(1,   'rgba(4,6,11,0)');
+  ctx.fillStyle=g; ctx.fillRect(0,0,W,H);
+
+  // 暗角：四周压黑，中心留亮
+  g = ctx.createRadialGradient(W/2,H/2,Math.min(W,H)*0.22,W/2,H/2,Math.max(W,H)*0.80);
+  g.addColorStop(0,'rgba(0,0,0,0)');
+  g.addColorStop(1,'rgba(0,0,0,0.62)');
+  ctx.fillStyle=g; ctx.fillRect(0,0,W,H);
+}
+
+// ── 星尘层：天球上的小星点，随视角旋转、各自闪烁 ──────────────
+const DUST_TONE = ['255,255,255', '198,220,255', '255,238,212'];
+
+function _gauss(){ return (Math.random()+Math.random()+Math.random()-1.5)*1.15; }
+
+function makeDust(){
+  // 按屏幕面积定密度，大屏也不会稀
+  const n = Math.round(Math.min(3000, Math.max(900, (W*H)/520)));
+  dustN = n;
+  dust = [];
+  // 背景星尘不能均匀撒 —— 均匀会把"哪里密哪里空"填平，整张图又变成一片均质。
+  // 真实巡天图里：团里面堆着大量暗弱星系，纤维上是稀疏的一串，空洞里几乎没有。
+  // 所以按同样的结构撒：靠团 62% / 沿纤维 24% / 场星 14%。
+  const hasA = anchors && anchors.length > 0;
+  const fdot = (typeof fiberDots !== 'undefined' && fiberDots.length) ? fiberDots : null;
+  for(let i=0;i<n;i++){
+    const roll = Math.random();
+    let dx, dy, dz, faint = false;
+
+    if(hasA && roll < 0.72){
+      // 贴着一个团：按团的人数加权挑（大团吸引更多暗星）
+      let tot = 0;
+      for(let k=0;k<anchors.length;k++) tot += (clusterSize[groups[k]]||1);
+      let pick = Math.random()*tot, gi = 0;
+      for(let k=0;k<anchors.length;k++){
+        pick -= (clusterSize[groups[k]]||1);
+        if(pick <= 0){ gi = k; break; }
+      }
+      const a = anchors[gi] || {x:0,y:0,z:0};
+      const spread = 0.26 + Math.random()*0.24;
+      const v = _unit({
+        x: a.x + _gauss()*spread*RING_R*0.9,
+        y: a.y + _gauss()*spread*RING_R*0.9,
+        z: a.z + _gauss()*spread*RING_R*0.9
+      });
+      dx=v.x; dy=v.y; dz=v.z; faint = true;
+    } else if(hasA && fdot && roll < 0.90){
+      // 沿纤维：挑桥中段的一个点，加一点角抖动
+      const p = fdot[(Math.random()*fdot.length)|0];
+      const v = _unit({
+        x: p.x + _gauss()*14, y: p.y + _gauss()*14, z: p.z + _gauss()*11
+      });
+      dx=v.x; dy=v.y; dz=v.z; faint = true;
+    } else {
+      // 场星：球面均匀（u 均匀 → 面积均匀）
+      const u = Math.random()*2-1;
+      const th = Math.random()*Math.PI*2;
+      const sq = Math.sqrt(Math.max(0, 1-u*u));
+      dx = sq*Math.cos(th); dy = u; dz = sq*Math.sin(th);
+    }
+
+    dust.push({
+      dx, dy, dz,
+      r: faint ? (0.6 + Math.pow(Math.random(),2.0)*2.4)
+               : (0.45 + Math.pow(Math.random(),2.6)*2.0),
+      base: faint ? (0.16 + Math.pow(Math.random(),1.6)*0.42)
+                  : (0.20 + Math.pow(Math.random(),1.9)*0.55),
+      ph: Math.random()*6.283,
+      sp: 0.30 + Math.random()*0.85,                // 闪烁周期约 5~21 秒
+      // 大多数星几乎steady，少数才明显闪：真实夜空就是这样
+      amp: Math.random() < 0.68 ? (0.06 + Math.random()*0.10)
+                                : (0.16 + Math.random()*0.20),
+      tone: Math.random()<0.62 ? 0 : (Math.random()<0.72 ? 1 : 2)
+    });
+  }
+}
+
+function drawDust(){
+  if(!dust.length) return;
+  const K = Math.max(W,H)*0.62;
+  const cy=Math.cos(yaw), sy=Math.sin(yaw);
+  const cp=Math.cos(pitch), sp=Math.sin(pitch);
+
+  // 12 个桶：3 种星色 × 4 档亮度，合并成少量路径，省性能
+  const paths = [];
+  for(let i=0;i<12;i++) paths.push([]);
+
+  for(const d of dust){
+    const x1 = d.dx*cy - d.dz*sy;
+    const z1 = d.dx*sy + d.dz*cy;
+    const y2 = d.dy*cp - z1*sp;
+    const z2 = d.dy*sp + z1*cp;
+
+    const x = W/2 + K*x1;
+    const y = H/2 + K*y2;
+    if(x < -6 || x > W+6 || y < -6 || y > H+6) continue;
+
+    // 两个不同频率的正弦叠加，避免像心跳一样规律
+    const tw = 0.5 + 0.35*Math.sin(t*d.sp + d.ph) + 0.15*Math.sin(t*d.sp*0.47 + d.ph*1.7);
+    const depth = 0.78 - (z2+1)*0.14;               // 远侧稍暗，有前后感
+    let a = d.base * (1 - d.amp*(1-tw)) * depth;    // 只在自身上限内轻微起伏
+
+    let bi = Math.floor(a*8);
+    if(bi < 0) bi = 0;
+    if(bi > 3) bi = 3;
+    const rr = d.r * (0.96 + 0.04*tw);
+    paths[d.tone*4 + bi].push(x, y, rr);
+  }
+
+  ctx.globalCompositeOperation = 'source-over';
+  for(let i=0;i<12;i++){
+    const arr = paths[i];
+    if(!arr.length) continue;
+    const tone = DUST_TONE[(i/4)|0];
+    const alpha = (((i%4)+0.5)/8).toFixed(3);
+    ctx.fillStyle = 'rgba('+tone+','+alpha+')';
+    ctx.beginPath();
+    for(let j=0;j<arr.length;j+=3){
+      const px=arr[j], py=arr[j+1], pr=arr[j+2];
+      ctx.moveTo(px+pr, py);
+      ctx.arc(px, py, pr, 0, 6.2832);
+    }
+    ctx.fill();
+  }
+}
+
+function spriteFor(n, persp, k){
+  const col = Math.max(0, Math.min(3, Math.floor(k*3.999)));
+  const row = persp > 1.03 ? 1 : (persp > 0.95 ? 0 : 2);
+  return row*4 + col;
+}
+
+// ── 问到哪几篇，星空就把哪几篇点亮 ─────────────────────────
+// 答案的每条证据都带笔记 id，用它反查星点：点亮是"持续"的，不是闪一下——
+// 使用者一边读答案一边能看见"就是这几颗"；答案落地的一瞬再放一道扩散波当作回应。
+let citedIds = new Set(), citedAt = -1e9;
+function lightCited(ids){
+  citedIds = new Set((ids||[]).filter(Boolean));
+  citedAt = performance.now()/1000;
+}
+function clearCited(){ citedIds = new Set(); citedAt = -1e9; }
+
+function drawStars(){
+  const pts = nodes.map(n=>({n, p:project(n.x,n.y,n.z)}));
+  pts.sort((a,b)=>b.p.z-a.p.z);
+  const pos={};
+  for(const it of pts) pos[it.n.id]=it.p;
+
+  const focus = hover||selected;
+  const near = focus? new Set([focus.id].concat(adj[focus.id]||[])) : null;
+
+  // 连线：只画同一个主题内部的真实双链。
+  // 跨主题的连线不画——243 篇的跨组链接会把画面糊成一团麻。
+  const litPts = [], spinePts = [], dimPts = [];
+  for(const e of linkEdges){
+    if(e.a.group !== e.b.group) continue;
+    if(focusGroup && e.a.group !== focusGroup) continue;
+    const pa = pos[e.a.id], pb = pos[e.b.id];
+    if(!pa || !pb) continue;
+    const lit = near && (near.has(e.a.id) || near.has(e.b.id));
+    if(lit) litPts.push(pa, pb);
+    else if(spine.has(ekey(e.a.id, e.b.id))) spinePts.push(pa, pb);
+    else dimPts.push(pa, pb);
+  }
+  // 拉远时连线淡出，让星点当主角；拉近时连线才成形
+  const lz = Math.max(0.35, Math.min(1, zoom));
+  ctx.lineWidth = (0.65 + 0.45*(1-lz)) * VSC;
+
+  // 纤维：沿桥撒的一串暗星。远看是很淡的星尘带，放大才看出是"桥"。
+  // 只有十几条桥、每条十几点，不是全库双链，所以不会糊成一张网。
+  if(fiberDots.length && !focusGroup && !focus){
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.fillStyle = 'rgba(150,176,228,1)';
+    for(const d of fiberDots){
+      const p = project(d.x,d.y,d.z);
+      if(p.x<-20||p.x>W+20||p.y<-20||p.y>H+20) continue;
+      ctx.globalAlpha = d.a*lz;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, Math.max(0.6, d.r*VSC*p.s*0.75), 0, 6.2832);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'source-over';
+  }
+  if(dimPts.length){
+    ctx.strokeStyle = 'rgba(196,216,246,' + (0.062*lz).toFixed(3) + ')';
+    ctx.beginPath();
+    for(let i=0;i<dimPts.length;i+=2){
+      ctx.moveTo(dimPts[i].x, dimPts[i].y); ctx.lineTo(dimPts[i+1].x, dimPts[i+1].y);
+    }
+    ctx.stroke();
+  }
+  if(spinePts.length){
+    ctx.lineWidth = 0.95*VSC;
+    ctx.strokeStyle = 'rgba(208,226,250,' + (0.17*lz).toFixed(3) + ')';
+    ctx.beginPath();
+    for(let i=0;i<spinePts.length;i+=2){
+      ctx.moveTo(spinePts[i].x, spinePts[i].y); ctx.lineTo(spinePts[i+1].x, spinePts[i+1].y);
+    }
+    ctx.stroke();
+    ctx.lineWidth = (0.65 + 0.45*(1-lz)) * VSC;
+  }
+  if(litPts.length){
+    ctx.strokeStyle = 'rgba(215,232,255,' + (0.55*lz).toFixed(3) + ')';
+    ctx.beginPath();
+    for(let i=0;i<litPts.length;i+=2){
+      ctx.moveTo(litPts[i].x, litPts[i].y); ctx.lineTo(litPts[i+1].x, litPts[i+1].y);
+    }
+    ctx.stroke();
+  }
+
+  // 被引用的笔记：一圈会呼吸的月晕 + 一道细环；答案刚到的一瞬放两层扩散波
+  if(citedIds.size){
+    const citedPts = [];
+    for(const it of pts) if(citedIds.has(it.n.id)) citedPts.push(it);
+    if(citedPts.length){
+      const age = performance.now()/1000 - citedAt;
+      ctx.globalCompositeOperation = 'lighter';
+      // 两篇以上就连成一条极淡的星座线：答案把它们挑在了一起
+      if(citedPts.length >= 2 && citedPts.length <= 9){
+        ctx.strokeStyle = 'rgba(232,240,252,.11)';
+        ctx.lineWidth = 0.8*VSC;
+        ctx.beginPath();
+        for(let i=1;i<citedPts.length;i++){
+          const a = citedPts[i-1].p, b = citedPts[i].p;
+          // 太远的就不连了：跨半个屏幕的线不像"它们被一起挑中"，像故障
+          if(Math.hypot(a.x-b.x, a.y-b.y) > Math.min(W,H)*0.45) continue;
+          ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y);
+        }
+        ctx.stroke();
+      }
+      for(const it of citedPts){
+        const n = it.n, p = it.p;
+        if(p.x<-160||p.x>W+160||p.y<-160||p.y>H+160) continue;
+        const w = n.words || 80;
+        const k = Math.min(1, Math.max(0, (Math.log2(w + 1) - 5.2) / 6.8));
+        const size = Math.max(2.8*VSC, (10.5 + k*13.5) * GS * VSC * p.s);
+        const br = 0.76 + 0.24*Math.sin(t*1.4 + p.x*0.012);
+        const halo = size * (2.5 + 0.3*br);
+        const g = ctx.createRadialGradient(p.x, p.y, size*0.25, p.x, p.y, halo);
+        // 五段衰减：两段会画出"灰盘子"的边，五段才是自然的发光
+        g.addColorStop(0,    'rgba(248,251,255,'+(0.44*br).toFixed(3)+')');
+        g.addColorStop(0.18, 'rgba(236,243,253,'+(0.20*br).toFixed(3)+')');
+        g.addColorStop(0.40, 'rgba(228,238,252,'+(0.075*br).toFixed(3)+')');
+        g.addColorStop(0.68, 'rgba(222,234,250,'+(0.022*br).toFixed(3)+')');
+        g.addColorStop(1,    'rgba(220,232,250,0)');
+        ctx.fillStyle = g;
+        ctx.beginPath(); ctx.arc(p.x, p.y, halo, 0, 6.2832); ctx.fill();
+        ctx.strokeStyle = 'rgba(240,245,252,'+(0.13*br).toFixed(3)+')';
+        ctx.lineWidth = 0.9*VSC;
+        ctx.beginPath(); ctx.arc(p.x, p.y, size*1.62, 0, 6.2832); ctx.stroke();
+        if(age < 1.9){
+          for(let i=0;i<2;i++){
+            const a0 = age - i*0.4;
+            if(a0 < 0 || a0 > 1.5) continue;
+            const q = a0/1.5;
+            ctx.globalAlpha = (1-q)*(1-q)*0.45;
+            ctx.strokeStyle = 'rgba(242,247,253,1)';
+            ctx.lineWidth = (1.5*(1-q)+0.3)*VSC;
+            ctx.beginPath(); ctx.arc(p.x, p.y, size*(1.5 + 5.4*q), 0, 6.2832); ctx.stroke();
+          }
+          ctx.globalAlpha = 1;
+        }
+      }
+      ctx.globalCompositeOperation = 'source-over';
+    }
+  }
+
+  // 笔记星点：单一光点素材，叠加混合，不再套两个圈
+  ctx.globalCompositeOperation = 'lighter';
+  for(const it of pts){
+    const n=it.n, p=it.p;
+    if(p.x<-140||p.x>W+140||p.y<-140||p.y>H+140) continue;
+    // 被引用点亮的星不参与变暗：问过的那几颗必须一直亮着
+  const dim = ((near && !near.has(n.id)) || (focusGroup && n.group !== focusGroup))
+              && !citedIds.has(n.id);
+    // 星点大小按字数对数映射：几十字到六千字都要分得开
+    const w = n.words || 80;
+    const k = Math.min(1, Math.max(0, (Math.log2(w + 1) - 5.2) / 6.8));
+    const idx = spriteFor(n, p.s, k);
+    const im = IMG['d'+idx];
+    if(!im||!im.width) continue;
+
+    const base = (10.5 + k*13.5) * GS * VSC;
+    // 缩小时不能只剩线：星点给最小像素尺寸，亮度给地板
+    const size = Math.max(2.8*VSC, base * p.s);
+    ctx.globalAlpha = dim ? 0.12 : Math.max(0.80, Math.min(1, 0.88*p.s));
+    ctx.drawImage(im, p.x-size/2, p.y-size/2, size, size);
+
+    if(citedIds.has(n.id)){
+      // 被点亮的那颗：本体再叠一层，微微起伏，像刚被人念到名字
+      const s2 = size*1.75;
+      ctx.globalAlpha = 0.40 + 0.16*Math.sin(t*1.8 + p.y*0.01);
+      ctx.drawImage(im, p.x-s2/2, p.y-s2/2, s2, s2);
+      ctx.globalAlpha = 1;
+    }
+    if(focus && focus.id===n.id){
+      const s2 = size*2.1;
+      ctx.globalAlpha = 0.55;
+      ctx.drawImage(im, p.x-s2/2, p.y-s2/2, s2, s2);
+    }
+    ctx.globalAlpha = 1;
+  }
+  ctx.globalCompositeOperation = 'source-over';
+
+  if(focus){
+    const p = pos[focus.id];
+    if(p){
+      ctx.font='12.5px -apple-system,"PingFang SC","Microsoft YaHei",sans-serif';
+      ctx.textAlign='center';
+      ctx.fillStyle='rgba(232,240,252,.92)';
+      let lb = focus.title.length>16? focus.title.slice(0,15)+'…' : focus.title;
+      if(focus.group) lb += ' · ' + focus.group;
+      ctx.fillText(lb, p.x, p.y - 26);
+      ctx.textAlign='left';
+    }
+  }
+}
+
+// ── 空星空的漂浮引导语：星穹铁道梦境式的发光文字慢慢飘过 ──
+// 只在库里一篇都没有时出现——有了星，引导语就退场。
+const FLOAT_LINES = [
+  "此刻发生了什么？",
+  "现在的心情如何？",
+  "一句话也算一篇",
+  "想到什么，就写什么",
+  "写下来，这里就亮一颗星",
+  "最近有什么一直惦记的事？",
+  "刚刚在做什么？",
+  "不用成体系，先写",
+];
+let floaters = [];
+function initFloaters(){
+  floaters = FLOAT_LINES.map((txt,i)=>{
+    const left = i % 2 === 0;
+    return {
+      t: txt,
+      x: Math.random()*W,
+      y: H*(0.18 + 0.6*Math.random()),
+      vx: (0.12 + Math.random()*0.22) * (left ? 1 : -1),
+      ph: Math.random()*6.28,
+      size: 13 + Math.random()*9,
+      a: 0.16 + Math.random()*0.22,
+      col: Math.random() < 0.55 ? '168,196,240' : '198,178,240',
+    };
+  });
+}
+function drawFloaters(){
+  ctx.save();
+  ctx.textAlign = 'center';
+  for(const f of floaters){
+    f.x += f.vx;
+    const bob = Math.sin(t*0.6 + f.ph) * 9;
+    if(f.vx > 0 && f.x > W + 120) f.x = -120;
+    if(f.vx < 0 && f.x < -120) f.x = W + 120;
+    const tw = 0.75 + 0.25*Math.sin(t*0.8 + f.ph*2);
+    ctx.font = '300 ' + f.size.toFixed(0) + 'px -apple-system,"PingFang SC","Microsoft YaHei",sans-serif';
+    ctx.shadowColor = 'rgba(' + f.col + ',.85)';
+    ctx.shadowBlur = f.size * 1.1;
+    ctx.fillStyle = 'rgba(' + f.col + ',' + (f.a*tw).toFixed(3) + ')';
+    ctx.fillText(f.t, f.x, f.y + bob);
+  }
+  ctx.restore();
+}
+
+function frame(){
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  ctx.clearRect(0,0,W,H);
+  yaw += (yawT-yaw)*0.08;
+  pitch += (pitchT-pitch)*0.08;
+  t += 0.016;
+
+  for(const n of nodes){
+    if(n.tx===undefined) continue;
+    n.x += (n.tx-n.x)*0.07;
+    n.y += (n.ty-n.y)*0.07;
+    n.z += (n.tz-n.z)*0.07;
+  }
+
+  drawBackdrop();
+  drawDust();
+  drawStars();
+  if(!nodes.length) drawFloaters();
+  requestAnimationFrame(frame);
+}
+
+function pick(sx,sy){
+  let best=null,bd=1e9;
+  for(const n of nodes){
+    const p=project(n.x,n.y,n.z);
+    const d=Math.hypot(p.x-sx,p.y-sy);
+    const hit = Math.max(18, (20+Math.min(46,Math.sqrt(n.words||80)*3.2))*p.s*0.5);
+    if(d<hit && d<bd){best=n;bd=d;}
+  }
+  return best;
+}
+
+cv.addEventListener('mousedown',e=>{
+  const hit=pick(e.clientX,e.clientY);
+  if(hit){ selected=hit; openNote(hit); }
+  else { drag={x:e.clientX,y:e.clientY,yaw:yawT,pitch:pitchT}; cv.style.cursor='grabbing'; }
+});
+window.addEventListener('mousemove',e=>{
+  if(drag){
+    yawT = drag.yaw + (e.clientX-drag.x)*0.006;
+    pitchT = Math.max(-0.85,Math.min(0.85, drag.pitch + (e.clientY-drag.y)*0.005));
+    return;
+  }
+  hover = pick(e.clientX,e.clientY);
+  cv.style.cursor = hover?'pointer':'grab';
+  const tipEl = document.getElementById('tip');
+  if(hover){
+    tipEl.textContent = hover.title + (hover.group ? ' · ' + hover.group : '');
+    tipEl.dataset.live = '1';
+  } else if(tipEl.dataset.live === '1'){
+    tipEl.textContent = TIP_DEFAULT;
+    tipEl.dataset.live = '0';
+  }
+});
+window.addEventListener('mouseup',()=>{ if(drag) cv.style.cursor='grab'; drag=null; });
+cv.addEventListener('wheel',e=>{
+  e.preventDefault();
+  zoom = Math.min(3.2, Math.max(0.4, zoom*(e.deltaY>0?0.92:1.08)));
+},{passive:false});
+document.getElementById('close').addEventListener('click',()=>{
+  panel.classList.remove('open'); selected=null; panelBack=null; elBack.style.display='none';
+  clearCited();
+});
+
+function esc(s){return String(s).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));}
+
+function inlineMd(t){
+  // 先转义，再做行内标记；否则笔记里的 < > 会把版面弄坏
+  let s = esc(t);
+  s = s.replace(/`([^`]+)`/g, '<code>$1</code>');
+  s = s.replace(/\[\[([^\]\|#]+)(?:\|([^\]]+))?\]\]/g, (m,p,alias)=>{
+    return '<a class="wl" data-t="'+p.trim()+'">'+(alias || p)+'</a>';
+  });
+  s = s.replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>');
+  s = s.replace(/~~([^~]+)~~/g, '<del>$1</del>');
+  s = s.replace(/(^|[^*\w])\*([^*\n]+)\*/g, '$1<i>$2</i>');
+  return s;
+}
+
+function renderBody(md, skipTitle){
+  const lines = String(md||'').replace(/\r/g,'').split('\n');
+  let out='', inList=false, inQuote=false, inCode=false, firstH1=true;
+  const closeBlocks = ()=>{
+    if(inList){ out+='</ul>'; inList=false; }
+    if(inQuote){ out+='</blockquote>'; inQuote=false; }
+  };
+  for(const raw0 of lines){
+    const raw = raw0.replace(/\s+$/,'');
+    if(raw.trim().indexOf('```') === 0){
+      closeBlocks();
+      out += inCode ? '</code></pre>' : '<pre><code>';
+      inCode = !inCode;
+      continue;
+    }
+    if(inCode){ out += esc(raw)+'\n'; continue; }
+    if(!raw.trim()){ closeBlocks(); continue; }
+    let m;
+    if((m = raw.match(/^(#{1,4})\s+(.*)/))){
+      closeBlocks();
+      const lv = m[1].length;
+      if(lv === 1 && firstH1){ firstH1 = false; if(skipTitle) continue; }  // 面板顶已有标题
+      out += '<h'+(lv+1)+'>'+inlineMd(m[2])+'</h'+(lv+1)+'>';
+    }
+    else if((m = raw.match(/^\s*>\s?(.*)/))){
+      if(inList){ out+='</ul>'; inList=false; }
+      if(!inQuote){ out+='<blockquote>'; inQuote=true; }
+      out += '<p>'+inlineMd(m[1])+'</p>';
+    }
+    else if((m = raw.match(/^\s*[-*]\s+(.*)/)) || (m = raw.match(/^\s*\d+\.\s+(.*)/))){
+      if(inQuote){ out+='</blockquote>'; inQuote=false; }
+      if(!inList){ out+='<ul>'; inList=true; }
+      out += '<li>'+inlineMd(m[1])+'</li>';
+    }
+    else if(/^\s*(---|\*\*\*)\s*$/.test(raw)){ closeBlocks(); out+='<hr>'; }
+    else { closeBlocks(); out += '<p>'+inlineMd(raw)+'</p>'; }
+  }
+  closeBlocks();
+  if(inCode) out += '</code></pre>';
+  return out;
+}
+
+elBody.addEventListener('click', e=>{
+  const a = e.target.closest('a.wl');
+  if(!a) return;
+  const t = a.dataset.t;
+  const n = nodes.find(x=>x.id===t || x.title===t);
+  if(n) openNote(n);
+});
+
+async function openNote(n, back){
+  selected = n;
+  panelBack = back || null;
+  elBack.style.display = panelBack ? 'block' : 'none';
+  panel.classList.add('open');
+  elKicker.textContent = (n.group || n.folder || '笔记') + ' · ' + (n.words || 0) + ' 字';
+  elTitle.textContent = n.title;
+  let note = null;
+  if(location.protocol !== 'file:'){
+    try{
+      const r = await fetch('/api/note?id='+encodeURIComponent(n.id));
+      if(r.ok) note = await r.json();
+    }catch(e){}
+  }
+  if(!note){
+    const d = window.__DATA__;
+    note = d && d.notes && d.notes[n.id];
+  }
+  elBody.innerHTML = note ? renderBody(note.body||'', true) : '<p>读不到这篇</p>';
+  elBody.scrollTop = 0;
+  if(location.protocol !== 'file:') decorateNote(n);
+}
+
+// 把一篇散笔记接回结构：相邻篇 + 拿它当起点往下问
+async function decorateNote(n){
+  const box = document.createElement('div');
+  box.innerHTML = '<div class="sec">和这篇在说同一件事的</div><div class="nbload hint">找一找…</div>';
+  elBody.appendChild(box);
+  try{
+    const r = await fetch('/api/neighbors?id='+encodeURIComponent(n.id));
+    const d = await r.json();
+    const list = d.neighbors || [];
+    const ld = box.querySelector('.nbload'); if(ld) ld.remove();
+    if(!list.length) box.insertAdjacentHTML('beforeend','<p class="hint">还没找到相邻的篇目。</p>');
+    for(const x of list){
+      const a = document.createElement('a');
+      a.className = 'nblink';
+      a.textContent = x.title + (x.type === 'link' ? '  · 双链' : '');
+      a.onclick = ()=>{ const m = nodes.find(z=>z.id===x.id); if(m) openNote(m, ()=>openNote(n)); };
+      box.appendChild(a);
+    }
+  }catch(e){
+    const ld = box.querySelector('.nbload'); if(ld) ld.textContent = '相邻篇目读不到';
+  }
+
+  const s2 = document.createElement('div');
+  s2.innerHTML = '<div class="sec">拿这篇往下问</div>';
+  const qs = [
+    ['同一件事', '《'+n.title+'》这篇和哪些笔记在说同一件事？'],
+    ['被改写',   '后来有没有哪篇改写了《'+n.title+'》的结论？'],
+  ];
+  for(const [op,q] of qs){
+    const b = document.createElement('button');
+    b.className = 'qseed';
+    b.innerHTML = '<span class="qop">'+op+'</span>'+esc(q);
+    b.onclick = ()=>openJudge(q, 'note');
+    s2.appendChild(b);
+  }
+  elBody.appendChild(s2);
+}
+
+resize();
+window.addEventListener('resize',()=>{resize();fitFit();});
+
+// ── 分析：长短板 / 个人画布 / 下一步 ─────────────────────────
+const TITLE_OF = {talent:'长短板', canvas:'个人特质', next:'走向'};
+const elActs = document.getElementById('acts');
+let analyzing = false;
+
+function showAnalysisMsg(html){
+  panelBack = null; elBack.style.display = 'none';
+  panel.classList.add('open');
+  elKicker.textContent = '分析';
+  elTitle.textContent = '分析';
+  elBody.innerHTML = html;
+  elBody.scrollTop = 0;
+}
+
+async function runAnalyze(kind, force){
+  if(analyzing) return;
+  if(location.protocol === 'file:'){
+    showAnalysisMsg('<p class="err">这个功能要读你的笔记文件夹，双击打开网页读不到。</p>'+
+      '<p class="hint">做法：双击项目里的「启动.bat」，它会开一个本地服务，然后用浏览器打开 http://127.0.0.1:8777<br><br>'+
+      '星空图本身可以双击看，分析必须走服务。</p>');
+    return;
+  }
+  analyzing = true;
+  elActs.querySelectorAll('button').forEach(b=>b.disabled=true);
+  panelBack = null; elBack.style.display = 'none';
+  elKicker.textContent = '分析';
+  elTitle.textContent = TITLE_OF[kind] || '分析';
+  panel.classList.add('open');
+  elBody.innerHTML = '<p class="loading">正在读笔记、翻证据…</p>'+
+    '<p class="hint">每条结论都必须指向一篇真实的笔记，指不到的直接删掉，所以会慢一点。第一次约 30–60 秒，之后走缓存。</p>';
+  elBody.scrollTop = 0;
+
+  try{
+    const res = await fetch('/api/analyze?kind='+kind+(force?'&force=1':''));
+    const d = await res.json();
+    if(!res.ok) throw new Error(d.error || ('分析失败 ' + res.status));
+    renderAnalysis(d);
+  }catch(e){
+    elBody.innerHTML = '<p class="err">'+(e.message||e)+'</p>'+
+      '<p class="hint">如果一直失败，看命令行窗口里有没有报错。</p>';
+  }finally{
+    analyzing = false;
+    elActs.querySelectorAll('button').forEach(b=>b.disabled=false);
+  }
+}
+
+function buildLegend(){
+  const el = document.getElementById('legend');
+  if(!el) return;
+  const cnt = {};
+  for(const n of nodes) cnt[n.group] = (cnt[n.group]||0) + 1;
+  el.innerHTML =
+    '<div class="lghead"><span>主题</span><em>CONSTELLATIONS</em>'+
+    '<i class="sig"><b></b><b></b><b></b></i></div>'+
+    groups.map(g=>{
+      const safe = String(g).replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+      return '<div class="lg" data-g="'+safe+'" title="'+safe+'"><span>'+safe+'</span><i>'+cnt[g]+'</i></div>';
+    }).join('')+
+    '<div class="lgfoot">'+
+      '<button id="relCluster" title="让模型重读一遍全部笔记，按内容分主题">重分主题</button>'+
+      '<button id="relReset" title="取消主题聚焦" hidden>回到全景</button>'+
+    '</div>';
+  el.querySelectorAll('.lg').forEach(b=>{
+    b.onclick = ()=>setFocus(focusGroup === b.dataset.g ? null : b.dataset.g);
+  });
+  const rc = document.getElementById('relCluster');
+  if(rc) rc.onclick = ()=>runCluster();
+  const rr = document.getElementById('relReset');
+  if(rr) rr.onclick = ()=>setFocus(null);
+  syncFocus();
+}
+
+function syncFocus(){
+  document.querySelectorAll('#legend .lg').forEach(x=>
+    x.classList.toggle('on', x.dataset.g === focusGroup));
+  const rr = document.getElementById('relReset');
+  if(rr) rr.hidden = !focusGroup;
+}
+
+function setFocus(g){
+  focusGroup = g || null;
+  syncFocus();
+}
+
+function renderAnalysis(d){
+  let h = '<p class="hl">'+esc(d.headline||'')+'</p>';
+  const span = (d.span&&d.span[0]) ? (d.span[0]+' 至 '+d.span[1]) : '';
+  let meta = d.notes+' 篇 · '+span;
+  if(d.idle_all > 0) meta += ' · 最近 '+d.idle_all+' 天没有新记录';
+  h += '<p class="meta">'+meta+' · '+(d.model||'')+'</p>';
+
+  for(const s of d.sections){
+    h += '<h3 class="sec">'+esc(s.name)+'</h3>';
+    if(s.note) h += '<p class="cn">'+esc(s.note)+'</p>';
+    for(const c of s.claims){
+      h += '<div class="claim"><p class="ct">'+esc(c.text)+'</p>';
+      if(c.why)  h += '<p class="cw">'+esc(c.why)+'</p>';
+      if(c.turn) h += '<p class="cu">'+esc(c.turn)+'</p>';
+      h += '<div class="ev">';
+      for(const e of c.evidence){
+        h += '<button class="evb" data-id="'+esc(e.id||'')+'">'+esc(e.title)+
+             '<span>'+esc((e.date||'').slice(5))+'</span></button>';
+      }
+      h += '</div></div>';
+    }
+  }
+  if(d.dropped && d.dropped.length){
+    h += '<p class="drop">另有 '+d.dropped.length+' 条结论因为指不到真实笔记，已被删掉。</p>';
+  }
+  elBody.innerHTML = h;
+  elBody.scrollTop = 0;
+
+  elBody.querySelectorAll('.evb').forEach(b=>{
+    b.onclick = ()=>{
+      const n = nodes.find(x=>x.id===b.dataset.id);
+      if(n) openNote(n);
+    };
+  });
+}
+
+async function runCluster(){
+  if(analyzing) return;
+  if(location.protocol === 'file:'){
+    showAnalysisMsg('<p class="err">分主题要读你的笔记文件夹，双击打开的网页读不到。</p>'+
+      '<p class="hint">用「启动.bat」开服务后再点这个按钮。</p>');
+    return;
+  }
+  analyzing = true;
+  elActs.querySelectorAll('button').forEach(b=>b.disabled=true);
+  panelBack = null; elBack.style.display = 'none';
+  elKicker.textContent = '整理视图';
+  elTitle.textContent = '主题分类';
+  panel.classList.add('open');
+  elBody.innerHTML = '<p class="loading">正在读全部笔记、按内容分主题…</p>'+
+    '<p class="hint">这一步会调用一次模型（约两万字输入），第一次 30–90 秒。<br>'+
+    '只产出分组结果，不会动你的文件夹和笔记。</p>';
+  elBody.scrollTop = 0;
+
+  try{
+    const res = await fetch('/api/cluster?force=1');
+    const d = await res.json();
+    if(!res.ok) throw new Error(d.error || ('分类失败 ' + res.status));
+
+    let h = '<p class="hl">分成了 '+d.clusters.length+' 个主题</p>';
+    h += '<p class="meta">'+(d.model||'')+(d.cached?' · 走缓存':' · 本次新算')+'</p>';
+    for(const c of d.clusters){
+      h += '<p class="ct">'+esc(c.name)+
+           ' <span style="color:#64708a;font-size:11.5px">'+c.n+' 篇</span></p>';
+    }
+    h += '<p class="hint" style="margin-top:18px">关掉这个面板就能看到新的星空分布。</p>';
+    elBody.innerHTML = h;
+
+    await boot();
+  }catch(e){
+    elBody.innerHTML = '<p class="err">'+esc(e.message||String(e))+'</p>'+
+      '<p class="hint">如果一直失败，看命令行窗口里有没有报错。</p>';
+  }finally{
+    analyzing = false;
+    elActs.querySelectorAll('button').forEach(b=>b.disabled=false);
+  }
+}
+
+// ── 判断 / 追问：所有分析统一走问答引擎 ────────────────────
+// 不再有"长短板/个人特质/走向"三个固定类别。类别是死的，问题是活的：
+// 入口问题按"你现在站在哪"生成，每种问题背后的动作不同（追主线/找矛盾/看演变…）。
+let asking = false;
+let askClock = null;
+let askHist = [];          // 本次工作区的问答轮，追问时作为上下文带上
+let askScopeLabel = '';
+
+function makeCtx(mode){
+  const group = focusGroup || (selected && selected.group) || '';
+  if(mode === 'note' && selected)
+    return {mode:'note', g:'', n:selected.id, label:'《'+selected.title+'》及相邻篇'};
+  if(mode === 'group' && group) return {mode:'group', g:group, n:'', label:group};
+  return {mode:'global', g:'', n:'', label:'全部笔记'};
+}
+
+function questionHead(q, follow){
+  return '<div class="qhead"><div class="qtitle">'+
+         (follow ? '<span class="ftag">追问</span>' : '')+esc(q)+'</div>'+
+         '<button class="changeq">换一个问题</button></div>';
+}
+
+// 记录：把判断（或整组）存成 md。两个目的地：
+//  rec → 星图/记录/ 暂存区；kb → 笔记库/星图生成/（星空立即多一颗星）。
+// 名字由使用者定——AI 只预填，不替使用者命名。
+async function saveRecord(btn, items, ctxLabel, q, dest){
+  const pre = items.length === 1
+    ? (items[0].t || '').slice(0, 18)
+    : (q || '').replace(/[《》？?\s]+/g,' ').trim().slice(0, 18);
+  const title = prompt('这条记录的名字（直接改，回车保存）', pre);
+  if(title === null) return;
+  btn.disabled = true;
+  try{
+    const payload = {title: title.trim(), scope: ctxLabel, q: q, hist: askHist, items: items};
+    const url = dest === 'kb' ? '/api/save_note' : '/api/save';
+    const r = await fetch(url, {method:'POST',
+      headers:{'Content-Type':'application/json; charset=utf-8'},
+      body: JSON.stringify(payload)});
+    const d = await r.json();
+    if(!d.ok) throw new Error(d.error || '保存失败');
+    btn.textContent = dest === 'kb' ? '已入库' : '已记录';
+    btn.classList.add('saved');
+    const p = document.createElement('div');
+    p.className = 'savepath';
+    p.textContent = dest === 'kb'
+      ? '已存进笔记库（星图生成）· 刷新星空可见'
+      : '已存到 星图/记录/' + d.file;
+    btn.parentNode.appendChild(p);
+    if(dest === 'kb' && window.boot) boot();   // 让新星立刻出现在图上
+  }catch(e){
+    btn.disabled = false;
+    alert('记录没存上：' + (e.message || e));
+  }
+}
+
+async function openJudge(preset, mode, fixedCtx){
+  await loadChains();
+  const ctx = fixedCtx || makeCtx(mode || (selected ? 'note' : (focusGroup ? 'group' : 'global')));
+  panelBack = null;
+  elBack.style.display = 'none';
+  panel.classList.add('open');
+  elKicker.textContent = '问题与判断';
+  elTitle.textContent = '问笔记';
+  elBody.innerHTML = '<p class="loading">正在按当前位置整理问题…</p>';
+  elBody.scrollTop = 0;
+  clearCited();
+
+  let d = {context:{name:ctx.g, n:0}, seeds:[]};
+  try{
+    const r = await fetch('/api/seeds'+(ctx.g ? '?g='+encodeURIComponent(ctx.g) : ''));
+    d = await r.json();
+  }catch(e){}
+
+  let h = '<div class="tabrow"><button class="wtab on" data-t="ask">问</button>'+
+          '<button class="wtab" data-t="write">写一篇</button></div>';
+  // 只列"能切过去"的范围，当前这个不再重复显示一遍
+  const cur = ctx.mode || 'global';
+  h += '<div class="ctxbar"><span>范围：<b>'+esc(ctx.label)+'</b></span>';
+  if(selected && cur !== 'note') h += '<button class="scopebtn" data-mode="note">本篇</button>';
+  if((focusGroup || (selected && selected.group)) && cur !== 'group') h += '<button class="scopebtn" data-mode="group">当前主题</button>';
+  if(cur !== 'global') h += '<button class="scopebtn" data-mode="global">全部</button>';
+  h += '</div>';
+  h += '<div class="chainrow" id="chainrow"></div>';
+  h += '<div id="askview">';
+  h += '<div id="askrow"><input id="askin" placeholder="问内容、关系、演变，或自己的一个问题">'+
+       '<button id="askgo">问</button></div>';
+  localSeeds = d.seeds || [];
+  qcat = 'local';
+  seenQ = {};
+  h += '<div class="qcats" id="qcats"></div>';
+  h += '<div class="qbar"><div><span class="qseg" id="qseg"></span>'+
+       '<button id="qshuffle">换一批</button></div>'+
+       '<div><span class="qcnt" id="qcnt"></span><button id="qhist">回望</button></div></div>';
+  h += '<div class="qgennote" id="qgennote" style="display:none"></div>';
+  h += '<div id="seedbox"></div><div id="qout"></div></div>';
+  h += '<div id="writeview" style="display:none"></div>';
+  elBody.innerHTML = h;
+
+  const out = document.getElementById('qout');
+  const input = document.getElementById('askin');
+  elBody.querySelectorAll('.scopebtn').forEach(b=>b.onclick=()=>openJudge(null,b.dataset.mode));
+  loadQbank().then(()=>{ paintCats(ctx, out); paintSeeds(ctx, out, false); });
+  const qsbtn = document.getElementById('qshuffle');
+  if(qsbtn) qsbtn.onclick = ()=>paintSeeds(ctx, out, true);
+  panelCtx = ctx; panelOut = out;
+  const seg = document.getElementById('qseg');
+  if(seg){
+    seg.innerHTML = '<button data-m="rule">现成</button><button data-m="gen">生成</button>';
+    seg.querySelectorAll('button').forEach(b=>{
+      b.onclick = ()=>switchLocalSrc(b.dataset.m, ctx, out);
+    });
+  }
+  const qhbtn = document.getElementById('qhist');
+  if(qhbtn) qhbtn.onclick = ()=>paintHistory(ctx, out);
+  const go = ()=>{ const q = input.value.trim(); if(q) runAsk(q, ctx, out); };
+  document.getElementById('askgo').onclick = go;
+  input.onkeydown = e=>{ if(e.key === 'Enter') go(); };
+  elBody.querySelectorAll('.wtab').forEach(b=>{
+    b.onclick = ()=>{
+      elBody.querySelectorAll('.wtab').forEach(x=>x.classList.toggle('on', x===b));
+      const isWrite = b.dataset.t === 'write';
+      document.getElementById('askview').style.display = isWrite ? 'none' : '';
+      const wv = document.getElementById('writeview');
+      wv.style.display = isWrite ? '' : 'none';
+      elKicker.textContent = isWrite ? '记录此刻' : '问题与判断';
+      elTitle.textContent = isWrite ? '写一篇' : '问笔记';
+      if(isWrite && !wv.dataset.init){ wv.dataset.init='1'; paintWrite(wv); }
+    };
+  });
+  paintChainRow();
+
+  askHist = [];
+  askScopeLabel = ctx.label;
+  askChain = {name:'', steps:[], idx:0, cur:-1, fromHist:false};
+  if(preset){ input.value = preset; runAsk(preset, ctx, out); }
+  else input.focus();
+}
+
+// ── 问题库 · 换一批 · 回望（2026-12-10）───────────────────────────
+// 问句是固定的说法，答案永远走检索＋逐字引文；问过的题在列表里点亮。
+let qbank = {cats: [], n_asked: 0};
+let localSeeds = [];      // 本库「现成」：按范围现算的规则题（不看模型，秒出）
+let genSeeds = null;      // 本库「生成」：模型读库出题，按库指纹缓存
+let genMeta = {at: '', n: 0, cached: false};
+let localSrc = 'rule';    // 本库这一类看哪一档
+let qcat = 'local';
+let seenQ = {};
+let playingHist = false;
+let panelCtx = null, panelOut = null;
+
+async function loadQbank(){
+  try{
+    const r = await fetch('/api/qbank');
+    qbank = await r.json();
+  }catch(e){ qbank = {cats: [], n_asked: 0}; }
+}
+
+function catList(){
+  return [{key:'local', name:'本库', intro:'按这个库现在的内容生成'}]
+    .concat((qbank.cats||[]).map(c=>({key:c.key, name:c.name, intro:c.intro||''})));
+}
+
+function paintCats(ctx, out){
+  const el = document.getElementById('qcats');
+  if(!el) return;
+  el.innerHTML = catList().map(c=>
+    '<button data-k="'+esc(c.key)+'" title="'+esc(c.intro)+'"'+
+    (c.key===qcat?' class="on"':'')+'>'+esc(c.name)+'</button>').join('');
+  el.querySelectorAll('button').forEach(b=>{
+    b.onclick = ()=>{
+      qcat = b.dataset.k;
+      el.querySelectorAll('button').forEach(x=>x.classList.toggle('on', x===b));
+      const sb = document.getElementById('seedbox');
+      if(sb) sb.style.display = '';
+      const qh = document.getElementById('qhist');
+      if(qh) qh.classList.remove('on');
+      paintSeeds(ctx, out, false);
+    };
+  });
+}
+
+// 轮换：同一池子里别连着出同一条；转完一圈再从头来
+function rotateSeeds(key, pool, reshuffle, n){
+  let arr = (pool||[]).slice();
+  if(reshuffle){
+    arr = arr.filter(it=>!seenQ[key+'|'+it.q]);
+    if(!arr.length){
+      Object.keys(seenQ).forEach(k=>{ if(k.indexOf(key+'|')===0) delete seenQ[k]; });
+      arr = (pool||[]).slice();
+    }
+  }
+  for(let i=arr.length-1;i>0;i--){
+    const j = Math.floor(Math.random()*(i+1));
+    const t = arr[i]; arr[i] = arr[j]; arr[j] = t;
+  }
+  const use = arr.slice(0,n);
+  if(use.length < n){
+    // 池子比一屏小（比如按库生成只有 9 条）：从整池补足，
+    // 别让第二屏突然只剩三条，看着像题没了
+    for(const it of (pool||[])){
+      if(use.length >= n) break;
+      if(!use.some(u=>u.q === it.q)) use.push(it);
+    }
+  }
+  use.forEach(it=>seenQ[key+'|'+it.q] = 1);
+  return use;
+}
+
+function pickSeeds(reshuffle){
+  // 本库这一类有两个来源：现成（规则题，秒出）· 生成（模型读库出题，一次十几秒）
+  if(qcat === 'local'){
+    if(localSrc === 'gen' && (genSeeds||[]).length){
+      return rotateSeeds('local-gen',
+        (genSeeds||[]).map(s=>({q:s.q, op:s.op, asked:s.asked})), reshuffle, 6);
+    }
+    return (localSeeds||[]).map(s=>({q:s.q, op:s.op, asked:null}));
+  }
+  const c = (qbank.cats||[]).find(x=>x.key===qcat);
+  if(!c) return [];
+  return rotateSeeds(c.key,
+    (c.q||[]).map(it=>({q:it.q, op:c.name, asked:it.asked})), reshuffle, 6);
+}
+
+// 来源切换的两个字：现成 / 生成。只在本库那一类出现
+function paintSeg(){
+  const seg = document.getElementById('qseg');
+  if(!seg) return;
+  const show = (qcat === 'local');
+  seg.style.display = show ? '' : 'none';
+  if(show) seg.querySelectorAll('button').forEach(b=>
+    b.classList.toggle('on', b.dataset.m === localSrc));
+  const note = document.getElementById('qgennote');
+  if(!note) return;
+  if(localSrc === 'gen' && genMeta.at){
+    note.style.display = '';
+    note.innerHTML = '按库里 '+genMeta.n+' 篇出的题 · '+esc(genMeta.at)+
+      (genMeta.cached ? ' · 库没变，用的上次那份' : '')+
+      '<button id="qregen">重新出题</button>';
+    const rg = document.getElementById('qregen');
+    if(rg) rg.onclick = ()=>genSeedsNow(panelCtx, panelOut, true);
+  } else {
+    note.style.display = 'none';
+    note.innerHTML = '';
+  }
+}
+
+function switchLocalSrc(m, ctx, out){
+  if(m === 'gen'){
+    if((genSeeds||[]).length){
+      localSrc = 'gen'; paintSeg(); paintSeeds(ctx, out, false); return;
+    }
+    genSeedsNow(ctx, out, false);
+    return;
+  }
+  localSrc = 'rule';
+  paintSeg();
+  paintSeeds(ctx, out, false);
+}
+
+// 按库现场出题：第一次约 10~20 秒；库没变时后端直接给上次那份，不花钱
+async function genSeedsNow(ctx, out, force){
+  const box = document.getElementById('seedbox');
+  localSrc = 'gen';
+  paintSeg();
+  const note = document.getElementById('qgennote');
+  if(note){ note.style.display = 'none'; note.innerHTML = ''; }
+  if(box) box.innerHTML =
+    '<div class="seedwait">正在读这个库出题…<br>'+
+    '约 10–20 秒，只花这一次。库变了才会有新题。</div>';
+  try{
+    const r = await fetch('/api/seeds/gen'+(force ? '?force=1' : ''));
+    const d = await r.json();
+    if(d.error) throw new Error(d.error);
+    genSeeds = d.seeds || [];
+    genMeta = {at: d.at || '', n: d.n_notes || 0, cached: !!d.cached};
+    if(!genSeeds.length) throw new Error('这个库还没什么可问的');
+    paintSeg();
+    paintSeeds(ctx, out, false);
+  }catch(e){
+    localSrc = 'rule';
+    paintSeg();
+    paintSeeds(ctx, out, false);
+    const nt = document.getElementById('qgennote');
+    if(nt){
+      nt.style.display = '';
+      nt.textContent = '这次没出成：'+(e.message || e);
+    }
+  }
+}
+
+function paintSeeds(ctx, out, reshuffle){
+  const box = document.getElementById('seedbox');
+  if(!box) return;
+  const cnt = document.getElementById('qcnt');
+  if(cnt) cnt.textContent = qbank.n_asked ? qbank.n_asked+' 条问过 · ' : '';
+  const items = pickSeeds(reshuffle);
+  if(!items.length){
+    box.innerHTML = '<div class="seedempty">'+(nodes.length
+      ? '这一类暂时没有题。'
+      : '库里还没有笔记，这里没什么可问的——先去写一条，星图就亮了。')+'</div>';
+    return;
+  }
+  box.innerHTML = items.map(it=>{
+    const a = it.asked;
+    return '<button class="qseed'+(a?' asked':'')+'" data-q="'+esc(it.q)+'">'+
+      '<span class="qop">'+esc(it.op||'')+'</span>'+
+      '<span class="qtxt">'+esc(it.q)+'</span>'+
+      (a ? '<span class="qwhen">'+esc((a.at||'').slice(5,10).replace('-','.'))+'</span>' : '')+
+      '</button>';
+  }).join('');
+  box.querySelectorAll('.qseed').forEach(b=>{
+    b.onclick = ()=>{
+      if(!nodes.length){
+        // 库里还什么都没有：这句话不是拿来"问"的，是拿来"写"的
+        const wt = document.querySelector('.wtab[data-t="write"]');
+        if(wt) wt.click();
+        setTimeout(()=>{
+          const ta = document.getElementById('wtext');
+          if(ta && !ta.value.trim()) ta.placeholder = b.dataset.q + ' —— 想到什么写什么';
+        }, 60);
+        return;
+      }
+      runAsk(b.dataset.q, ctx, out);
+    };
+  });
+}
+
+// 进回望时把问题列表收起来：它是同一块位置的另一种内容，不是接在后面的一段
+function hideSeeds(){
+  qcat = '__hist';
+  const sb = document.getElementById('seedbox');
+  if(sb) sb.style.display = 'none';
+  const cats = document.getElementById('qcats');
+  if(cats) cats.querySelectorAll('button').forEach(b=>b.classList.remove('on'));
+  const qh = document.getElementById('qhist');
+  if(qh) qh.classList.add('on');
+}
+
+// 回望：所有问过的问题，倒序。点一条 = 在同一片星空里复原那一刻
+async function paintHistory(ctx, out){
+  hideSeeds();
+  out.innerHTML = '<p class="loading">正在取回望…</p>';
+  let d = {items: [], now_notes: 0};
+  try{
+    const r = await fetch('/api/history?limit=200');
+    d = await r.json();
+  }catch(e){}
+  const items = d.items || [];
+  if(!items.length){
+    out.innerHTML = '<div class="histhead">回望</div><p class="hint">'+
+      '还没有问过。问一次，这里就留一条——连着当时亮起的星一起。'+
+      '<br>答案记录和「记录」「入库」不是一回事：这里只是工具自己的记事本，不动笔记库。</p>';
+    return;
+  }
+  // 链路的步子单独归组：一条链一道竖线，看得出走到哪儿、下一步是什么
+  const chained = items.filter(it=>it.chain && it.chain.name);
+  const plain = items.filter(it=>!(it.chain && it.chain.name));
+  const groups = {};
+  for(const it of chained)
+    (groups[it.chain.name] = groups[it.chain.name] || []).push(it);
+  const names = Object.keys(groups).sort((a,b)=>
+    String(groups[b][0].at||'').localeCompare(String(groups[a][0].at||'')));
+
+  let h = '<div class="histhead">回望 · '+items.length+' 次 · 现在库里 '+d.now_notes+' 篇</div>';
+  h += '<div class="hint" style="margin:-4px 0 14px">点一条，星星按那一次亮，答案也是那一次的原文。</div>';
+  for(const name of names){
+    // 组内按"第几步"排，不按时间 —— 同一分钟里问的两步，时间一样，排序会乱
+    const g = groups[name].slice().sort((a,b)=>{
+      const sa = (a.chain && a.chain.step != null) ? a.chain.step : 999;
+      const sb = (b.chain && b.chain.step != null) ? b.chain.step : 999;
+      return sa - sb || String(a.at||'').localeCompare(String(b.at||''));
+    });
+    const tot = ((g[g.length-1]||{}).chain || {}).total || g.length;
+    const done = g.reduce((m,it)=>Math.max(m,
+      ((it.chain||{}).step == null ? -1 : it.chain.step) + 1), g.length);
+    h += '<div class="hgroup"><div class="hgname">链路 <b>'+esc(name)+'</b>'+
+         ' · 走到第 '+done+' / '+tot+' 步</div><div class="hstep">';
+    g.forEach((it,i)=>{
+      const no = (it.chain && it.chain.step != null) ? it.chain.step+1 : i+1;
+      h += histItemHTML(it, no);
+    });
+    h += '</div></div>';
+  }
+  if(plain.length){
+    if(names.length)
+      h += '<div class="hgname" style="margin:2px 0 5px">单独问的</div>';
+    h += plain.map(it=>histItemHTML(it, 0)).join('');
+  }
+  out.innerHTML = h;
+  out.querySelectorAll('[data-hid]').forEach(b=>{
+    b.onclick = ()=>openHistory(b.dataset.hid, ctx, out);
+  });
+}
+
+function histItemHTML(it, no){
+  return '<button class="qseed" data-hid="'+esc(it.id)+'">'+
+    (no ? '<span class="hstepno">'+no+'</span>' : '')+
+    '<span class="qop">'+esc((it.at||'').slice(5,16).replace('-','.'))+'</span>'+
+    '<span class="qtxt">'+esc(it.q)+'</span>'+
+    '<span class="qwhen">'+esc(String(it.n_cited))+' 星</span></button>';
+}
+
+async function openHistory(hid, ctx, out){
+  hideSeeds();
+  out.innerHTML = '<p class="loading">正在复原那一次…</p>';
+  let rec;
+  try{
+    const r = await fetch('/api/history?id='+encodeURIComponent(hid));
+    rec = await r.json();
+  }catch(e){
+    out.innerHTML = '<div class="errorbox"><b>取不到那一次</b>'+esc(e.message||String(e))+'</div>';
+    return;
+  }
+  if(rec.error){
+    out.innerHTML = '<div class="errorbox"><b>取不到那一次</b>'+esc(rec.error)+'</div>';
+    return;
+  }
+  const ans = rec.answer || [];
+  const c2 = {mode: rec.g ? 'group' : (rec.n ? 'note' : 'global'),
+              g: rec.g || '', n: rec.n || '',
+              label: rec.g || (rec.n ? '这一篇' : '全部')};
+  askScopeLabel = c2.label;
+  // 先把链路还原：这一条是第几步，链上还有没有下一步
+  const chainInfo = restoreChain(rec.chain);
+  // 同一片星空：按那一次存下的 id 点亮，不新建任何画布
+  playingHist = true;
+  paintAnswers(out, rec.q, c2, ans, {picked: rec.picked || [], dt: rec.dt || 0}, false);
+  playingHist = false;
+  elBody.scrollTop = 0;
+  const was = rec.n_notes || 0, now = rec.now_notes || 0;
+  const head = '<div class="histnote">'+chainProgHTML(chainInfo)+
+    '这是 <b>'+esc(rec.at||'')+'</b> 的回答 · 那时库里 <b>'+was+'</b> 篇'+
+    (now && now !== was ? ' · 现在 <b>'+now+'</b> 篇' : '')+
+    '<br>星星按那一次亮着，答案是那一次的原文，没有重新生成。'+
+    (now && now !== was
+      ? '<br>库大了，可以拿现在的库再答一遍——旧答案不会被覆盖。'
+      : '')+
+    '<br><button id="histredo">用现在的库重答这个问题</button></div>';
+  const qs = out.querySelector('.qstat');
+  if(qs) qs.insertAdjacentHTML('beforebegin', head);
+  else out.insertAdjacentHTML('afterbegin', head);
+  const rb = document.getElementById('histredo');
+  if(rb) rb.onclick = ()=>{ askHist = []; runAsk(rec.q, c2, out, true); };
+  syncChainSel(chainInfo);
+  const cg2 = document.getElementById('chaingo2');
+  if(cg2) cg2.onclick = ()=>{
+    if(askChain.idx >= askChain.steps.length) return;
+    const nq = askChain.steps[askChain.idx];
+    askChain.cur = askChain.idx;
+    askChain.idx++;
+    runAsk(nq, c2, out);
+  };
+}
+
+// ── 问题链路 ──
+let askChain = {name:'', steps:[], idx:0, cur:-1, fromHist:false};
+let chainList = {builtin:[], saved:[]};
+
+async function loadChains(){
+  try{
+    const r = await fetch('/api/chains');
+    chainList = await r.json();
+  }catch(e){}
+}
+
+function paintChainRow(){
+  const el = document.getElementById('chainrow');
+  if(!el) return;
+  let h = '<span style="margin-right:6px">链路</span><select id="chainsel">'+
+          '<option value="">不用链路</option>';
+  for(const c of (chainList.builtin||[]))
+    h += '<option value="b:'+esc(c.name)+'">内置 · '+esc(c.name)+'</option>';
+  for(const c of (chainList.saved||[]))
+    h += '<option value="s:'+esc(c.name)+'">我的 · '+esc(c.name)+'</option>';
+  h += '</select>';
+  h += '<button class="savechain" id="savechain" title="把这次问的一串问题存成可复用链路" style="display:none">这串问题存成链路</button>';
+  el.innerHTML = h;
+  const sel = document.getElementById('chainsel');
+  sel.onchange = ()=>{
+    const v = sel.value;
+    if(!v){ askChain = {name:'', steps:[], idx:0, cur:-1, fromHist:false}; return; }
+    const kind = v.slice(0,1), name = v.slice(2);
+    const src = kind==='b' ? chainList.builtin : chainList.saved;
+    const c = (src||[]).find(x=>x.name===name);
+    askChain = c ? {name:c.name, steps:c.steps.slice(), idx:0, cur:-1, fromHist:false}
+                 : {name:'', steps:[], idx:0, cur:-1, fromHist:false};
+    refreshChainButton();
+  };
+  const sc = document.getElementById('savechain');
+  sc.onclick = async ()=>{
+    const name = prompt('这条链路的名字', askHist.length ? askHist[0].q.slice(0,12) : '我的链路');
+    if(name === null) return;
+    const steps = askHist.map(x=>x.q);
+    try{
+      const r = await fetch('/api/chains', {method:'POST',
+        headers:{'Content-Type':'application/json; charset=utf-8'},
+        body: JSON.stringify({name:name.trim(), steps:steps})});
+      const d = await r.json();
+      if(!d.ok) throw new Error(d.error||'保存失败');
+      await loadChains();
+      paintChainRow();
+      sc.textContent = '已存（'+steps.length+' 步）';
+    }catch(e){ alert('链路没存上：'+(e.message||e)); }
+  };
+  refreshChainButton();
+}
+
+function refreshChainButton(){
+  const sc = document.getElementById('savechain');
+  if(sc) sc.style.display = askHist.length >= 2 ? '' : 'none';
+}
+
+// 从历史那条 chain 把链路还原出来。不还原就只能看，不能接着走 ——
+// 「从某一步继续」的前提是链还在（chains.json 或被删过）。
+function restoreChain(ch){
+  if(!ch || !ch.name){
+    askChain = {name:'', steps:[], idx:0, cur:-1, fromHist:false};
+    return null;
+  }
+  const src = (chainList.builtin||[]).concat(chainList.saved||[]);
+  const c = src.find(x=>x.name === ch.name);
+  const steps = c ? c.steps.slice() : [];
+  const step = Math.max(0, (ch.step == null ? 0 : ch.step));
+  const total = steps.length || ch.total || 0;
+  if(steps.length){
+    askChain = {name:ch.name, steps:steps,
+                idx: Math.min(step+1, steps.length), cur:step, fromHist:true};
+  }else{
+    askChain = {name:'', steps:[], idx:0, cur:-1, fromHist:false};
+  }
+  return {name:ch.name, step:step, total:total, hasChain:!!steps.length};
+}
+
+// 回放顶部那一行：链路名 + 第几步 + 步子（走过的亮，现在是实心）
+function chainProgHTML(ci){
+  if(!ci || !ci.total) return '';
+  let d = '<div class="chainprog">链路 <b>'+esc(ci.name)+'</b> · 第 <b>'+
+          (ci.step+1)+'</b>/'+ci.total+' 步';
+  for(let i=0;i<ci.total;i++)
+    d += '<span class="cg'+(i<ci.step?' done':(i===ci.step?' now':''))+'">'+
+         (i===ci.step ? '●' : '○')+'</span>';
+  if(!ci.hasChain) d += ' <span style="color:#6d7684">（这条链不在了，只能看）</span>';
+  // 下一步就摊在这一行里：不然它藏在答案最底下，要滚很久才找得到
+  if(ci.hasChain && askChain.idx < askChain.steps.length){
+    d += '<div style="margin-top:5px">下一步：'+
+         esc(askChain.steps[askChain.idx])+
+         ' <button id="chaingo2">问下一步</button></div>';
+  }
+  return d+'</div>';
+}
+
+function syncChainSel(ci){
+  const sel = document.getElementById('chainsel');
+  if(!sel || !ci) return;
+  const v = (chainList.builtin||[]).some(x=>x.name===ci.name) ? 'b:'+ci.name
+          : ((chainList.saved||[]).some(x=>x.name===ci.name) ? 's:'+ci.name : '');
+  if(v) sel.value = v;
+}
+
+function chainNextHTML(){
+  if(!askChain.steps.length || askChain.idx >= askChain.steps.length) return '';
+  // 回放历史时顶部已经摊开了下一步，这里不再多一张卡（同一件事说两遍）
+  if(playingHist) return '';
+  return '<div class="chainnext"><b style="font-size:11px;letter-spacing:.1em;color:#7fb98a">链路「'+
+         esc(askChain.name)+'」 · 第 '+(askChain.idx+1)+'/'+askChain.steps.length+' 步</b>'+
+         '<div class="cnq">'+esc(askChain.steps[askChain.idx])+'</div>'+
+         '<button id="chaingo">'+(askChain.fromHist ? '问下一步' : '问这一步')+'</button></div>';
+}
+
+function bindChainNext(out, ctx){
+  const b = document.getElementById('chaingo');
+  if(!b) return;
+  b.onclick = ()=>{
+    const q = askChain.steps[askChain.idx];
+    askChain.cur = askChain.idx;    // 这一问是第几步（存历史时要它，别存成下一步）
+    askChain.idx++;
+    runAsk(q, ctx, out);
+  };
+}
+
+async function runAsk(q, ctx, out, fresh){
+  if(asking || !q) return;
+  asking = true;
+  clearCited();   // 新问题：上一轮的星先熄掉，等新的答案再亮
+  const isFollow = askHist.length > 0;
+  const seeds = document.getElementById('seedbox');
+  if(seeds) seeds.style.display = 'none';
+  out.innerHTML = questionHead(q, isFollow)+'<p class="loading">检索并阅读中 · <span id="asksecs">0</span> 秒</p>'+
+    (isFollow
+      ? '<p class="hint">带着上面 '+askHist.length+' 轮判断往下追。同一问题会走缓存。</p>'
+      : '<p class="hint">先找相关笔记，再逐条核对引文。第一次约 10–60 秒；同一范围、同一问题会走缓存。</p>');
+  const started = Date.now();
+  clearInterval(askClock);
+  askClock = setInterval(()=>{
+    const el = document.getElementById('asksecs');
+    if(el) el.textContent = Math.floor((Date.now()-started)/1000);
+  },1000);
+  try{
+    const r = await fetch('/api/ask?q='+encodeURIComponent(q)+
+      (ctx.g ? '&g='+encodeURIComponent(ctx.g) : '')+
+      (ctx.n ? '&n='+encodeURIComponent(ctx.n) : '')+
+      (fresh && !askHist.length ? '&fresh=1' : '')+
+      (askChain.name ? '&chain='+encodeURIComponent(JSON.stringify(
+          {name:askChain.name,
+           step:(askChain.cur >= 0 ? askChain.cur : (askChain.idx||0)),
+           total:askChain.steps.length})) : '')+
+      (askHist.length ? '&h='+encodeURIComponent(JSON.stringify(askHist)) : ''));
+    const d = await r.json();
+    if(d.err || d.error){
+      const limited = d.err_type === 'rate_limit' || String(d.detail||d.error||'').includes('429');
+      out.innerHTML = questionHead(q, isFollow)+'<div class="errorbox"><b>'+
+        (limited ? '当前模型达到频率限制' : '这次没有生成答案')+'</b>'+
+        esc(d.err || d.error)+
+        (d.detail ? '<div class="detail">'+esc(d.detail)+'</div>' : '')+
+        '<div style="margin-top:8px;color:#8190a5;font-size:12px">'+
+        (limited ? '不用连续重试；等限额恢复，或更换模型后再问。' : '可以重新点一次；失败结果不会写入缓存。')+
+        '</div></div>';
+      return;
+    }
+    const ans = d.answer || [];
+    askHist.push({q:q, ts:ans.map(a=>a.t)});
+    paintAnswers(out, q, ctx, ans, d, isFollow);
+    markAsked(q, d);
+    // 这个问题以前问过：后端直接给了那一次的存档，条子说明白它旧在哪里
+    if(d.from_history) showHistoryBanner(d, q, ctx, out);
+  }catch(e){
+    out.innerHTML = questionHead(q, isFollow)+'<div class="errorbox"><b>页面请求失败</b>'+esc(e.message||String(e))+'</div>';
+  }finally{
+    clearInterval(askClock);
+    asking = false;
+  }
+}
+
+// 问完一次，就地把它在问题库里点亮（不必等下次打开面板才刷新）
+function markAsked(q, d){
+  const k = String(q || '').trim();
+  if(!k) return;
+  const at = (d && d.at) || '';
+  const hit = (d && d.from_history) ? d.from_history : '';
+  let n = 0;
+  for(const c of (qbank.cats||[])){
+    for(const it of (c.q||[])){
+      if(String(it.q||'').trim() === k){
+        it.asked = {id: hit, at: at, n_cited: ((d && d.answer) || []).length};
+      }
+      if(it.asked) n++;
+    }
+  }
+  for(const it of (genSeeds||[])){
+    if(String(it.q||'').trim() === k)
+      it.asked = {id: hit, at: at, n_cited: ((d && d.answer) || []).length};
+  }
+  qbank.n_asked = n;
+  const cnt = document.getElementById('qcnt');
+  if(cnt) cnt.textContent = n ? n+' 条问过 · ' : '';
+}
+
+// 命中旧答案时的问题下方条子：说清这是哪一次、库当时几篇、现在几篇。
+// 不自动覆盖旧答案 —— 重答要使用者自己按，旧的留着才是"过去的自己"。
+// ⚠️ 不能插在 #qout 最顶上：输入框是 sticky 的，会把条子的第一行压在底下。
+function showHistoryBanner(d, q, ctx, out){
+  const was = d.n_notes || 0, now = d.now_notes || 0;
+  const el = '<div class="histnote">这个问题 <b>'+esc((d.at||'').slice(0,16))+'</b> 问过 · 那时库里 <b>'+was+'</b> 篇'+
+    (now && now !== was ? ' · 现在 <b>'+now+'</b> 篇' : '')+
+    '<br>'+(d.stale
+      ? '库变了，答案可能也跟着变了 —— 可以拿现在的库重答一遍。'
+      : '库没变，答案照旧。')+
+    ' 星星还是那一次亮的那几颗。'+
+    '<br><button id="askredo">用现在的库重答</button></div>';
+  const qs = out.querySelector('.qstat');
+  if(qs) qs.insertAdjacentHTML('beforebegin', el);
+  else out.insertAdjacentHTML('afterbegin', el);
+  const rb = document.getElementById('askredo');
+  if(rb) rb.onclick = ()=>{ askHist = []; runAsk(q, ctx, out, true); };
+}
+
+// 渲染一组答案 + 追问输入 + 记录按钮。
+// 单独成函数：从原文「返回」时要能原样画回，而不是退回问题入口页。
+function paintAnswers(out, q, ctx, ans, d, isFollow){
+  elKicker.textContent = '问题与判断';
+  elTitle.textContent = '问笔记';
+  // 答案引用了哪几篇 → 星空点亮哪几篇（证据、出处都算）
+  const cited = [];
+  for(const a of ans){
+    if(a.id) cited.push(a.id);
+    for(const ev of (a.evidence||[])) if(ev.id) cited.push(ev.id);
+  }
+  lightCited(cited);
+  let h = questionHead(q, isFollow)+'<div class="qstat">'+ans.length+' 条判断 · 检索 '+(d.picked||[]).length+
+          ' 篇 · 用时 '+(d.dt||0).toFixed(0)+' 秒 · 点亮 '+citedIds.size+' 颗星'+
+          '<button class="recb" id="recall">记录全部</button>'+
+          '<button class="recb kbb" id="kball" title="直接存进笔记库，星空会多一颗星">入库</button></div>';
+  if(!ans.length){
+    h += '<p class="hint">检索到的内容里，没有一条判断能通过原文证据校验。</p>';
+  }
+  ans.forEach(function(a, idx){
+    h += '<div class="qcard"><div class="qt">'+esc(a.t)+'</div>'+
+         (a.w ? '<div class="qw">'+esc(a.w)+'</div>' : '');
+    const evs = (a.evidence && a.evidence.length) ? a.evidence :
+                [{q:a.q,src:a.src,id:a.id,dir:a.dir,date:''}];
+    for(const ev of evs){
+      h += '<div class="qev"><div class="qq">'+esc(ev.q||'')+'</div>'+
+           '<div class="qs"><a data-id="'+esc(ev.id||'')+'">'+esc(ev.src||'')+'</a>'+
+           (ev.date ? ' · '+esc(ev.date) : '')+'</div></div>';
+    }
+    h += '<div class="qs"><a data-id="'+esc(a.id||'')+'">'+esc(a.src||'')+'</a>'+
+         '<button class="recb" data-i="'+idx+'">记录</button>'+
+         '<button class="recb kbb" data-i="'+idx+'" title="直接存进笔记库">入库</button></div></div>';
+  });
+  if(d.dropped) h += '<p class="qnote">另有 '+d.dropped+' 条判断没有任何有效原文证据，已整条删去。</p>';
+  h += chainNextHTML();
+  h += '<div id="askrow2"><input id="askin2" placeholder="基于这些判断继续追问…">'+
+       '<button id="askgo2">追问</button></div>';
+  out.innerHTML = h;
+  refreshChainButton();
+  bindChainNext(out, ctx);
+
+  out.querySelectorAll('.changeq').forEach(b=>b.onclick=()=>openJudge(null,null,ctx));
+  const in2 = document.getElementById('askin2');
+  if(in2){
+    const go2 = ()=>{ const q2 = in2.value.trim(); if(q2) runAsk(q2, ctx, out); };
+    document.getElementById('askgo2').onclick = go2;
+    in2.onkeydown = e=>{ if(e.key === 'Enter') go2(); };
+    // 回望回放时不抢焦点：一聚焦浏览器就会滚到追问框，把顶部那一段翻走
+    if(!playingHist) in2.focus();
+  }
+  const recAll = document.getElementById('recall');
+  if(recAll) recAll.onclick = ()=>saveRecord(recAll, ans, askScopeLabel, q, 'rec');
+  out.querySelectorAll('.recb[data-i]').forEach(b=>{
+    b.onclick = ()=>saveRecord(b, [ans[+b.dataset.i]], askScopeLabel, q, 'rec');
+  });
+  out.querySelectorAll('.kbb[data-i]').forEach(b=>{
+    b.onclick = ()=>saveRecord(b, [ans[+b.dataset.i]], askScopeLabel, q, 'kb');
+  });
+  const kbAll = document.getElementById('kball');
+  if(kbAll) kbAll.onclick = ()=>saveRecord(kbAll, ans, askScopeLabel, q, 'kb');
+  // 点证据 → 打开原文，「返回」原样画回答案（追问历史不丢）
+  out.querySelectorAll('.qs a').forEach(el=>{
+    el.onclick = ()=>{
+      const n = nodes.find(x=>x.id===el.dataset.id);
+      if(n) openNote(n, ()=>paintAnswers(out, q, ctx, ans, d, isFollow));
+    };
+  });
+  out.scrollIntoView({block:'start'});
+}
+
+// ── 写一篇：零笔记新手的入口 ────────────────────────────────
+// 一个标题 + 一段文字就是一篇。不知道写什么就给一道启发题。
+// 记录面板的引导题只做一件事：帮使用者开口。不带"你反复做什么""什么技能你是自学的"这类
+// 追问——那是从记录里挖规律，属于分析，分析由 AI 在使用者问的时候做，不在记录入口逼使用者想。
+const GUIDE_LOCAL = [
+  "现在的心情如何？",
+  "此刻发生了什么？",
+  "今天有什么小事值得记住？",
+  "最近有什么一直在脑子里转的事？",
+  "如果给现在拍张照，画面里有什么？",
+  "最近一次因为什么而开心？又因为什么而烦躁？",
+];
+let guideIdx = Math.floor(Math.random()*GUIDE_LOCAL.length);
+
+function paintWrite(wv){
+  wv.innerHTML = '<div class="gline"><span class="gm">✧</span>'+
+    '<span id="gq">'+esc(GUIDE_LOCAL[guideIdx])+'</span>'+
+    '<button id="gqbtn">换一题</button></div>'+
+    '<div class="writebox">'+
+    '<input class="wt" id="wtitle" placeholder="标题（可不填，留空让 AI 帮你起）" maxlength="30">'+
+    '<div class="tbox"><textarea id="wtext" placeholder="想到什么写什么，不用成体系。已有的笔记标题出现在文中会自动变成双链。"></textarea></div>'+
+    '<label class="wcheck"><input type="checkbox" id="wlink" checked>保存时自动关联最相近的已有笔记（追加 [[双链]]）</label>'+
+    '<button class="qseed" id="wsave" style="margin-top:6px">存进笔记库，成为一颗星 ✦</button>'+
+    '<div id="wout"></div></div>';
+  document.getElementById('gqbtn').onclick = ()=>{
+    guideIdx = (guideIdx + 1 + Math.floor(Math.random()*(GUIDE_LOCAL.length-1))) % GUIDE_LOCAL.length;
+    const gq = document.getElementById('gq');
+    gq.style.opacity = 0;
+    setTimeout(()=>{ gq.textContent = GUIDE_LOCAL[guideIdx]; gq.style.opacity = 1; }, 160);
+    gq.style.transition = 'opacity .16s';
+  };
+  document.getElementById('gq').onclick = ()=>{
+    const t = document.getElementById('wtext');
+    if(!t.value.trim()) t.value = '';
+    t.focus();
+  };
+  document.getElementById('wsave').onclick = saveWrite;
+}
+
+async function saveWrite(){
+  const title = document.getElementById('wtitle').value.trim();
+  const text = document.getElementById('wtext').value.trim();
+  const out = document.getElementById('wout');
+  if(!text){ out.innerHTML = '<p class="err">正文还是空的——哪怕两行也算一篇。</p>'; return; }
+  const btn = document.getElementById('wsave');
+  btn.disabled = true;
+  btn.textContent = title ? '正在存星…' : 'AI 正在起名，然后存星…';
+  try{
+    const r = await fetch('/api/save_note', {method:'POST',
+      headers:{'Content-Type':'application/json; charset=utf-8'},
+      body: JSON.stringify({title:title.slice(0,30), text:text,
+        link: document.getElementById('wlink').checked})});
+    const d = await r.json();
+    if(!d.ok) throw new Error(d.error || '保存失败');
+    out.innerHTML = '<p class="savepath">已入库：星图生成/'+esc(d.file)+
+      ' —— 刷新星空就能看到它。可以继续写下一篇。</p>';
+    document.getElementById('wtitle').value = '';
+    document.getElementById('wtext').value = '';
+    btn.disabled = false;
+    btn.textContent = '存进笔记库，成为一颗星 ✦';
+    if(window.boot) boot();
+  }catch(e){
+    btn.disabled = false;
+    btn.textContent = '存进笔记库，成为一颗星 ✦';
+    out.innerHTML = '<p class="err">没存上：'+esc(e.message||e)+'</p>';
+  }
+}
+
+function updateEmptyState(){
+  const empty = !nodes.length;
+  document.getElementById('emptyhint').hidden = !empty;
+  const cl = document.getElementById('relCluster');
+  if(cl) cl.style.display = empty ? 'none' : '';
+}
+
+// 「记录此刻」：不问问题，直接开写。写完第一篇，星空就有了。
+async function openWrite(){
+  await openJudge();
+  const b = document.querySelector('.wtab[data-t="write"]');
+  if(b) b.click();
+}
+
+elActs.addEventListener('click', e=>{
+  const b = e.target.closest('button');
+  if(!b) return;
+  const k = b.dataset.kind;
+  if(k === '__cluster') runCluster();
+  else if(k === '__ask') openJudge();
+  else if(k === '__write') openWrite();
+  else if(k === '__reset') setFocus(null);
+  else runAnalyze(k);
+});
+
+loadImages(()=>{
+  if(new URLSearchParams(location.search).has('noanim')) panel.classList.add('noanim');
+  initFloaters();
+  boot();
+  frame();
+  // 支持 http://127.0.0.1:8777/style-demo.html?a=talent 直接打开某份分析
+  // 测试用：?z=0.6 直接设定缩放，方便对比拉近/拉远的效果
+  const zq = parseFloat(new URLSearchParams(location.search).get('z'));
+  if(zq > 0.1 && zq < 4){ zoom = zq; }
+  const k = new URLSearchParams(location.search).get('a');
+  if(k && TITLE_OF[k]) setTimeout(()=>runAnalyze(k), 500);
+  // 调试/深链：?judge=1 开工作区 · ?q=… 直接问 · ?n=笔记id 直接开某篇
+  // ?q= 和 ?n= 同时给：以该笔记为范围直接问（不是先后开两个面板互相覆盖）
+  const prm = new URLSearchParams(location.search);
+  if(prm.has('judge')) setTimeout(()=>openJudge(), 420);
+  // 深链：?cat=now 直接切到某一类问题 · ?hist=1 直接开回望 · ?hist=<id> 直接复原某一次
+  // 面板要等 /api/seeds 回来才渲染，所以这里等到元素真的出现再点，别用固定延时赌
+  function waitEl(sel, cb, left){
+    left = (left === undefined) ? 60 : left;
+    const el = document.querySelector(sel);
+    if(el) return cb(el);
+    if(left <= 0) return;
+    setTimeout(()=>waitEl(sel, cb, left-1), 120);
+  }
+  const pcat = prm.get('cat');
+  if(pcat) waitEl('#qcats button[data-k="'+pcat+'"]', b=>b.click());
+  const psrc = prm.get('src');            // ?src=gen 直接看「按库生成」那一档
+  if(psrc) waitEl('#qseg button[data-m="'+psrc+'"]', b=>b.click());
+  const phist = prm.get('hist');
+  if(phist && phist !== '1'){
+    waitEl('#qout', ()=>openHistory(phist, makeCtx('global'), document.getElementById('qout')));
+  }else if(prm.has('hist')){
+    waitEl('#qhist', b=>b.click());
+  }
+  if(prm.has('write')) setTimeout(()=>{
+    const b = document.querySelector('.wtab[data-t="write"]'); if(b) b.click();
+  }, 900);
+  const pq = prm.get('q'), pn = prm.get('n');
+  if(pq && pn){
+    setTimeout(()=>{
+      const n = nodes.find(x=>x.id===pn);
+      if(n){ selected = n; openJudge(pq, 'note'); }
+      else openJudge(pq);
+    }, 420);
+  } else if(pq){
+    setTimeout(()=>openJudge(pq), 420);
+  } else if(pn){
+    setTimeout(()=>{
+      const n = nodes.find(x=>x.id===pn); if(n) openNote(n);
+    }, 420);
+  }
+});
+
+// 绕月小星：月牙 + 两圈轨道 + 沿轨道环绕的星（与视频落版同一套比例）
+//   图案整体占画布的 59%（视频里就是这样，四周留白多）
+//   月亮 r=0.168W，缺口朝右上 32°、洞偏 0.66r / 洞半径 0.98r
+//   大环 0.59W 宽 / 扁率 45:123 / 倾角 -34°，小环 0.494W / 38:103 / +34°，交叉 68°
+function moonFX(cv){
+  if(!cv) return;
+  const c = cv.getContext('2d'), W = cv.width, H = cv.height, cx = W/2, cy = H/2;
+  const R = W*0.168, TAU = 6.283185307;
+  const TILT = 32*Math.PI/180, OFF = .66, MR = .98;
+  const mx = Math.cos(TILT)*OFF*R, my = -Math.sin(TILT)*OFF*R, mr = R*MR;
+
+  const rings = [
+    {rx:W*0.295, ry:W*0.108, rot:-34*Math.PI/180, n:9, w:W*0.0074, al:.62},
+    {rx:W*0.247, ry:W*0.091, rot: 34*Math.PI/180, n:5, w:W*0.0050, al:.52}
+  ];
+
+  const stars = [];
+  rings.forEach(function(g, k){
+    for(var i=0;i<g.n;i++) stars.push({k:k, a:Math.random()*TAU,
+      sp:(0.00024+Math.random()*0.00028)*(k?-1:1),
+      s:W*(k?0.0035:0.0042)+Math.random()*W*0.0022, tw:Math.random()*TAU});
+  });
+  function pos(st, t){
+    const g = rings[st.k], aa = st.a + t*st.sp;
+    const x = Math.cos(aa)*g.rx, y = Math.sin(aa)*g.ry;
+    return {x: x*Math.cos(g.rot) - y*Math.sin(g.rot),
+            y: x*Math.sin(g.rot) + y*Math.cos(g.rot), front: Math.sin(aa) > 0};
+  }
+  function star(x, y, s, al){
+    c.save(); c.globalAlpha = al;
+    const g = c.createRadialGradient(x, y, 0, x, y, s*4.4);
+    g.addColorStop(0, 'rgba(255,255,255,.95)');
+    g.addColorStop(.28, 'rgba(240,246,255,.6)');
+    g.addColorStop(1, 'rgba(222,234,250,0)');
+    c.fillStyle = g; c.beginPath(); c.arc(x, y, s*4.4, 0, TAU); c.fill();
+    c.fillStyle = '#fefefe'; c.beginPath(); c.arc(x, y, s, 0, TAU); c.fill();
+    c.restore();
+  }
+  function frame(t){
+    c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, W, H);
+    c.save(); c.translate(cx, cy);
+
+    const g0 = c.createRadialGradient(0, 0, R*0.5, 0, 0, R*2.6);
+    g0.addColorStop(0, 'rgba(232,238,248,.15)'); g0.addColorStop(1, 'rgba(232,238,248,0)');
+    c.fillStyle = g0; c.beginPath(); c.arc(0, 0, R*2.6, 0, TAU); c.fill();
+
+    for(const g of rings){
+      c.save(); c.rotate(g.rot);
+      c.strokeStyle = 'rgba(198,214,244,'+g.al+')'; c.lineWidth = g.w;
+      c.beginPath(); c.ellipse(0, 0, g.rx, g.ry, 0, 0, TAU); c.stroke(); c.restore();
+    }
+
+    const ps = stars.map(s => pos(s, t));
+    ps.forEach((p, i) => { if(!p.front) star(p.x, p.y, stars[i].s*0.7, 0.24+0.18*Math.sin(t/700+stars[i].tw)); });
+
+    // 月牙 = 月亮圆减洞圆。clip 到月亮圆内，evenodd 就只会留下一片月牙，
+    //   洞那一侧不落色，背后的环线照常透出来 —— 视觉上环是从月亮背后穿过去
+    const lunar = function(pad){
+      c.beginPath();
+      c.arc(0, 0, R, 0, TAU);
+      c.moveTo(mx + mr, my);
+      c.arc(mx, my, mr + pad, 0, TAU);
+    };
+    c.save();
+    c.beginPath(); c.arc(0, 0, R, 0, TAU); c.clip();
+    c.globalCompositeOperation = 'destination-out';
+    lunar(R*0.03); c.fill('evenodd');            // 先把月牙背后的环线擦开一道缝
+    c.globalCompositeOperation = 'source-over';
+    const grd = c.createRadialGradient(-R*0.55, -R*0.55, R*0.08, -R*0.18, -R*0.18, R*1.35);
+    grd.addColorStop(0, '#fffdf7'); grd.addColorStop(.45, '#faf4e6'); grd.addColorStop(1, '#e7dec9');
+    c.fillStyle = grd;
+    lunar(0); c.fill('evenodd');
+    c.restore();
+
+    ps.forEach((p, i) => { if(p.front) star(p.x, p.y, stars[i].s, 0.60+0.30*Math.sin(t/520+stars[i].tw)); });
+    c.restore();
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+}
+moonFX(document.getElementById('moonfx'));
+</script>
+</body>
+</html>

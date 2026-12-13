@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="zh"><head><meta charset="utf-8">
+<title>星图启动器 · Starlight</title>
+<style>
+  :root{--ink-1:#f0f3f8;--ink-2:#b6bfcb;--ink-3:#6d7684;
+        --hair:rgba(225,232,245,.15);--hair-2:rgba(228,234,246,.4);
+        --serif:Georgia,"Times New Roman",serif;
+        --thin:"Microsoft YaHei Light","Microsoft YaHei",sans-serif}
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{min-height:100%}
+  body{font:14px/1.8 var(--thin);font-weight:300;color:var(--ink-2);background:#000;overflow-x:hidden}
+  #galaxy,#stars{position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none}
+  #galaxy{z-index:0}#stars{z-index:1}
+  #wrap{position:relative;z-index:2;max-width:780px;margin:0 auto;padding:48px 28px 90px;text-align:center}
+  #moonfx{width:220px;height:220px;margin:0 auto -6px;display:block}
+  h1{font:400 56px/1.16 "Songti SC","SimSun",var(--serif);letter-spacing:.22em;text-indent:.22em;
+    color:#f7f9fd;text-shadow:0 0 48px rgba(236,241,250,.48),0 0 16px rgba(236,241,250,.18)}
+  .zh{font-size:11px;letter-spacing:.42em;text-indent:.42em;color:var(--ink-3)}
+  .zh{margin-top:14px;font-size:16px;letter-spacing:.7em;text-indent:.7em;color:var(--ink-2)}
+  .orn{display:flex;align-items:center;gap:14px;margin:26px auto 40px;max-width:520px;color:var(--ink-3);
+    font-size:12px;letter-spacing:.22em;white-space:nowrap}
+  .orn:before,.orn:after{content:"";flex:1;height:1px;
+    background:linear-gradient(90deg,transparent,var(--hair-2))}
+  .orn:after{background:linear-gradient(90deg,var(--hair-2),transparent)}
+
+  .lib{display:flex;align-items:center;gap:16px;text-align:left;border:0;
+    border-bottom:1px solid var(--hair);border-radius:0;background:none;
+    padding:19px 6px;margin:0;position:relative;transition:background .28s,border-color .28s}
+  .lib:hover{background:linear-gradient(90deg,rgba(255,255,255,.045),rgba(255,255,255,0) 78%);
+    border-bottom-color:var(--hair-2)}
+  .lib:first-child{border-top:1px solid var(--hair)}
+  .orb{flex:none;width:38px;height:38px;border-radius:50%;border:1px solid var(--hair-2);
+    display:flex;align-items:center;justify-content:center;font-size:19px;color:#eef2f8;
+    text-shadow:0 0 14px rgba(236,241,250,.8);box-shadow:0 0 20px rgba(236,241,250,.14);
+    transition:all .3s}
+  .lib[data-state="stopped"] .orb{color:#5a626f;text-shadow:none;border-color:var(--hair);box-shadow:none}
+  .meta{flex:1;min-width:0}
+  .name{font-size:16px;letter-spacing:.12em;color:var(--ink-1)}
+  .path{font-size:11px;color:#59626f;letter-spacing:.06em;overflow:hidden;text-overflow:ellipsis;
+    white-space:nowrap;margin-top:5px;font-family:Consolas,"Courier New",monospace}
+  .path:before{content:"// "}
+  .st{white-space:nowrap;font-size:11px;letter-spacing:.2em;color:#7c8696;
+    display:flex;align-items:center;gap:8px;justify-content:flex-end}
+  .st:before{content:"";width:4px;height:4px;border-radius:50%;background:#dfe5ee;opacity:.25}
+  .st.running{color:#dfe5ee;text-shadow:0 0 12px rgba(236,241,250,.5)}
+  .st.running:before{opacity:.95;box-shadow:0 0 10px rgba(236,241,250,.9);
+    animation:breathe 3.4s ease-in-out infinite}
+  @keyframes breathe{0%,100%{opacity:.35;box-shadow:0 0 3px rgba(236,241,250,.4)}
+    50%{opacity:1;box-shadow:0 0 11px rgba(236,241,250,.95)}}
+  .st.bad{color:#d9a49c;text-shadow:none}
+  button{cursor:pointer;border-radius:999px;font:300 12.5px var(--thin);letter-spacing:.16em;
+    border:1px solid var(--hair);background:transparent;color:var(--ink-2);padding:7px 17px;
+    transition:all .24s}
+  button:hover{color:var(--ink-1);border-color:var(--hair-2);transform:translateY(-1px);
+    box-shadow:0 0 20px rgba(236,241,250,.12)}
+  button:active{transform:scale(.97)}
+  button.primary{background:linear-gradient(135deg,rgba(242,245,250,.95),rgba(203,211,222,.95));
+    border-color:rgba(255,255,255,.6);color:#0b0d12;
+    box-shadow:0 3px 20px rgba(220,228,240,.2),inset 0 1px 0 #fff}
+  button.primary:hover{box-shadow:0 5px 28px rgba(236,241,250,.36)}
+  button.danger{color:#8d8f96;border-color:rgba(225,232,245,.1)}
+  button.danger:hover{color:#dcada5;border-color:rgba(220,173,165,.4);box-shadow:none}
+  /* 行内的次要动作：纯文字，悬停才浮出细线，不跟主按钮抢注意力 */
+  .ops button:not(.primary):not(.danger){border:0;background:none;color:#6f7885;
+    font-size:11px;letter-spacing:.16em;padding:6px 2px;border-radius:0;
+    border-bottom:1px solid transparent}
+  .ops button:not(.primary):not(.danger):hover{color:var(--ink-1);
+    border-bottom-color:var(--hair-2);transform:none;box-shadow:none}
+  .ops button.danger{border:0;background:none;font-size:11px;letter-spacing:.16em;
+    padding:6px 2px;border-radius:0;border-bottom:1px solid transparent;color:#7a7f88}
+  .ops button.danger:hover{color:#dcada5;border-bottom-color:rgba(220,173,165,.45);
+    transform:none;box-shadow:none}
+  .ops{gap:14px;align-items:center}
+  .ops{display:flex;gap:8px;flex:none}
+
+  .add{margin-top:38px;border-top:1px solid var(--hair);padding-top:30px}
+  .cap{display:flex;align-items:baseline;gap:12px;font-size:12px;letter-spacing:.4em;
+    color:#9aa4b1;margin:0 0 20px;text-align:left}
+  .cap em{font-style:normal;font-family:var(--serif);font-size:10px;letter-spacing:.24em;
+    color:#565f6c}
+  .cap:after{content:"";flex:1;height:1px;align-self:center;
+    background:linear-gradient(90deg,var(--hair-2),transparent)}
+  .row{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+  .add input{background:rgba(255,255,255,.035);border:1px solid var(--hair);border-radius:999px;
+    color:var(--ink-1);padding:10px 18px;font:300 13px var(--thin);outline:none;width:15em;
+    transition:border-color .2s,box-shadow .2s}
+  .add input.wide{flex:1;min-width:16em}
+  .add input:focus{border-color:rgba(236,241,250,.55);
+    box-shadow:0 0 0 3px rgba(236,241,250,.09)}
+  .add input::placeholder{color:#59626f}
+  .hint{color:#59626f;font-size:11.5px;letter-spacing:.08em;margin-top:16px}
+  #msg{margin-top:16px;font-size:13px;letter-spacing:.06em;color:#cfd6e2;min-height:1.5em}
+  .empty{color:var(--ink-3);letter-spacing:.1em}
+</style></head><body>
+<canvas id="galaxy"></canvas><canvas id="stars"></canvas>
+<div id="wrap">
+  <canvas id="moonfx" width="440" height="440"></canvas>
+  <h1>星图</h1>
+  <div class="zh">S T A R L I G H T</div>
+  <div class="orn">每个笔记库都是一片专属星空</div>
+  <div id="list">载入中…</div>
+  <div class="add">
+    <div class="cap">新增一片星空 <em>NEW LIBRARY</em></div>
+    <div class="row">
+      <input id="n-name" placeholder="起个名字">
+      <input id="n-path" class="wide" placeholder="文件夹路径">
+      <button onclick="pickFolder()">浏览…</button>
+      <button class="primary" onclick="addLib()">添加</button>
+    </div>
+    <div class="hint">「浏览…」会弹出系统的文件夹选择窗口 · 只记录路径，不会移动或改动任何文件</div>
+  </div>
+  <div id="msg"></div>
+</div>
+<script>
+const $ = id => document.getElementById(id);
+const STATE_TXT = {running:'运行中', stopped:'未启动', 'port-busy':'端口被占用', 'port-other-lib':'端口被别的库占用'};
+async function refresh(){
+  const libs = await (await fetch('/api/libs')).json();
+  $('list').innerHTML = libs.map((l,i)=>`
+   <div class="lib" data-state="${l.state}">
+     <span class="orb">☾</span>
+     <div class="meta">
+       <div class="name">${esc(l.name)}</div>
+       <div class="path" title="${esc(l.root)}">${esc(l.root)}</div>
+     </div>
+     <span class="st ${l.state}">${STATE_TXT[l.state]||l.state}</span>
+     <div class="ops">
+     ${l.state==='running'
+       ? `<button class="primary" onclick="go('${l.url}')">打开</button>
+          <button onclick="ren(${i})">改名</button>
+          <button class="danger" onclick="stop(${i})">停止</button>`
+       : l.state==='stopped'
+       ? `<button class="primary" onclick="launch(${i})">启动</button>
+          <button onclick="ren(${i})">改名</button>
+          <button class="danger" onclick="del(${i})">删除</button>`
+       : `<button onclick="ren(${i})">改名</button>`}
+     </div></div>`).join('') || '<div class="empty">还没有笔记库，先在下面加一片星空。</div>';
+  window._libs = libs;
+}
+function esc(s){return (s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
+function go(url){ window.open(url, '_blank'); }
+async function launch(i){
+  const l = window._libs[i]; msg('正在唤醒「'+l.name+'」…');
+  const r = await (await fetch('/api/launch',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({root:l.root})})).json();
+  if(r.ok){ msg(''); go(r.url); refresh(); } else msg(r.error||'启动失败');
+}
+async function stop(i){
+  const l = window._libs[i];
+  if(!confirm('停止「'+l.name+'」？数据都在文件夹里，下次启动接着用。')) return;
+  await fetch('/api/stop',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({root:l.root})});
+  refresh();
+}
+async function del(i){
+  const l = window._libs[i];
+  if(!confirm('从列表删除「'+l.name+'」？只删这条记录，不动硬盘上的任何文件。')) return;
+  await fetch('/api/remove',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({root:l.root})});
+  refresh();
+}
+async function ren(i){
+  const l = window._libs[i];
+  const name = prompt('给这片星空起个新名字：', l.name);
+  if(!name || name===l.name) return;
+  await fetch('/api/rename',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({root:l.root,name})});
+  refresh();
+}
+async function pickFolder(){
+  msg('正在打开文件夹选择窗口…');
+  try{
+    const r = await (await fetch('/api/pick_folder',{method:'POST'})).json();
+    if(r.ok && r.path){ $('n-path').value = r.path; msg(''); }
+    else if(r.error){ msg(r.error); } else msg('');
+  }catch(e){ msg('选择窗口没能打开，请直接粘贴路径'); }
+}
+async function addLib(){
+  const name=$('n-name').value.trim(), root=$('n-path').value.trim();
+  if(!name||!root){ msg('名字和路径都要填'); return; }
+  const r = await (await fetch('/api/add',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name,root})})).json();
+  if(r.ok){ $('n-name').value=''; $('n-path').value=''; msg(''); refresh(); }
+  else msg(r.error||'添加失败');
+}
+function msg(t){ $('msg').textContent=t; }
+refresh(); setInterval(refresh, 3000);
+
+// 银河斜带：沿对角线撒几千粒星尘（近高斯散布，中间密两侧疏）
+(function(){
+  const cv=$('galaxy'), c=cv.getContext('2d');
+  function draw(){
+    cv.width=innerWidth; cv.height=innerHeight;
+    const x0=-0.15*cv.width, y0=0.9*cv.height, x1=1.15*cv.width, y1=0.05*cv.height;
+    const dx=x1-x0, dy=y1-y0, L=Math.hypot(dx,dy), ux=dx/L, uy=dy/L;
+    c.clearRect(0,0,cv.width,cv.height);
+    for(let i=0;i<3200;i++){
+      const t=Math.random();
+      const w=(Math.random()+Math.random()+Math.random()+Math.random()-2)/2;
+      const o=w*(50+170*Math.sin(t*3.1416));
+      const x=x0+dx*t-uy*o, y=y0+dy*t+ux*o;
+      const a=(0.06+Math.random()*0.34)*Math.sin(t*3.1416);
+      c.fillStyle='rgba(226,232,244,'+a.toFixed(3)+')';
+      c.beginPath(); c.arc(x,y,Math.random()*1.1+0.2,0,6.28); c.fill();
+    }
+  }
+  draw();
+  let rt; addEventListener('resize',()=>{ clearTimeout(rt); rt=setTimeout(draw,200); });
+})();
+// 满天细碎的闪烁星
+(function(){
+  const cv=$('stars'), c=cv.getContext('2d'); let stars=[];
+  function seed(){ cv.width=innerWidth; cv.height=innerHeight; stars=[];
+    const n=Math.round(innerWidth*innerHeight/9000);
+    for(let i=0;i<n;i++) stars.push({x:Math.random()*cv.width,y:Math.random()*cv.height,
+      r:Math.random()*1.1+0.25,p:Math.random()*6.28,s:.5+Math.random()*1.4}); }
+  function frame(t){ c.clearRect(0,0,cv.width,cv.height);
+    for(const s of stars){ const a=.2+.6*(.5+.5*Math.sin(t/1000*s.s+s.p));
+      c.fillStyle='rgba(226,232,244,'+a.toFixed(3)+')';
+      c.beginPath(); c.arc(s.x,s.y,s.r,0,6.28); c.fill(); }
+    requestAnimationFrame(frame); }
+  seed(); requestAnimationFrame(frame);
+})();
+
+// 绕月小星：月牙 + 两圈轨道 + 沿轨道环绕的星（与视频落版同一套比例）
+//   图案整体占画布的 59%（视频里就是这样，四周留白多）
+//   月亮 r=0.168W，缺口朝右上 32°、洞偏 0.66r / 洞半径 0.98r
+//   大环 0.59W 宽 / 扁率 45:123 / 倾角 -34°，小环 0.494W / 38:103 / +34°，交叉 68°
+function moonFX(cv){
+  if(!cv) return;
+  const c = cv.getContext('2d'), W = cv.width, H = cv.height, cx = W/2, cy = H/2;
+  const R = W*0.168, TAU = 6.283185307;
+  const TILT = 32*Math.PI/180, OFF = .66, MR = .98;
+  const mx = Math.cos(TILT)*OFF*R, my = -Math.sin(TILT)*OFF*R, mr = R*MR;
+
+  const rings = [
+    {rx:W*0.295, ry:W*0.108, rot:-34*Math.PI/180, n:9, w:W*0.0074, al:.62},
+    {rx:W*0.247, ry:W*0.091, rot: 34*Math.PI/180, n:5, w:W*0.0050, al:.52}
+  ];
+
+  const stars = [];
+  rings.forEach(function(g, k){
+    for(var i=0;i<g.n;i++) stars.push({k:k, a:Math.random()*TAU,
+      sp:(0.00024+Math.random()*0.00028)*(k?-1:1),
+      s:W*(k?0.0035:0.0042)+Math.random()*W*0.0022, tw:Math.random()*TAU});
+  });
+  function pos(st, t){
+    const g = rings[st.k], aa = st.a + t*st.sp;
+    const x = Math.cos(aa)*g.rx, y = Math.sin(aa)*g.ry;
+    return {x: x*Math.cos(g.rot) - y*Math.sin(g.rot),
+            y: x*Math.sin(g.rot) + y*Math.cos(g.rot), front: Math.sin(aa) > 0};
+  }
+  function star(x, y, s, al){
+    c.save(); c.globalAlpha = al;
+    const g = c.createRadialGradient(x, y, 0, x, y, s*4.4);
+    g.addColorStop(0, 'rgba(255,255,255,.95)');
+    g.addColorStop(.28, 'rgba(240,246,255,.6)');
+    g.addColorStop(1, 'rgba(222,234,250,0)');
+    c.fillStyle = g; c.beginPath(); c.arc(x, y, s*4.4, 0, TAU); c.fill();
+    c.fillStyle = '#fefefe'; c.beginPath(); c.arc(x, y, s, 0, TAU); c.fill();
+    c.restore();
+  }
+  function frame(t){
+    c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, W, H);
+    c.save(); c.translate(cx, cy);
+
+    // 柔光：与海报/视频落版同一个构造（build_v9 的 logo：circle r=58 配同一组 stop）。
+    //   半径放开到 1.95R、峰值压低，光散成一片、中心不出亮斑；
+    //   色阶台阶每档跨的像素数远超 1~2，眼睛拼不出"圆"；放在环线之下，环线依旧清晰。
+    const g0 = c.createRadialGradient(0, 0, 0, 0, 0, R*1.95);
+    g0.addColorStop(0, 'rgba(255,255,255,.22)');
+    g0.addColorStop(.52, 'rgba(219,232,251,.07)');
+    g0.addColorStop(1, 'rgba(219,232,251,0)');
+    c.fillStyle = g0; c.beginPath(); c.arc(0, 0, R*1.95, 0, TAU); c.fill();
+
+    for(const g of rings){
+      c.save(); c.rotate(g.rot);
+      c.strokeStyle = 'rgba(198,214,244,'+g.al+')'; c.lineWidth = g.w;
+      c.beginPath(); c.ellipse(0, 0, g.rx, g.ry, 0, 0, TAU); c.stroke(); c.restore();
+    }
+
+    const ps = stars.map(s => pos(s, t));
+    ps.forEach((p, i) => { if(!p.front) star(p.x, p.y, stars[i].s*0.7, 0.24+0.18*Math.sin(t/700+stars[i].tw)); });
+
+    // 月牙 = 月亮圆减洞圆。clip 到月亮圆内，evenodd 就只会留下一片月牙，
+    //   洞那一侧不落色，背后的环线照常透出来 —— 视觉上环是从月亮背后穿过去
+    const lunar = function(pad){
+      c.beginPath();
+      c.arc(0, 0, R, 0, TAU);
+      c.moveTo(mx + mr, my);
+      c.arc(mx, my, mr + pad, 0, TAU);
+    };
+    c.save();
+    c.beginPath(); c.arc(0, 0, R, 0, TAU); c.clip();
+    c.globalCompositeOperation = 'destination-out';
+    lunar(R*0.03); c.fill('evenodd');            // 先把月牙背后的环线擦开一道缝
+    c.restore();
+
+    c.save();
+    c.beginPath(); c.arc(0, 0, R, 0, TAU); c.clip();
+    const grd = c.createRadialGradient(-R*0.55, -R*0.55, R*0.08, -R*0.18, -R*0.18, R*1.35);
+    grd.addColorStop(0, '#fffdf7'); grd.addColorStop(.45, '#faf4e6'); grd.addColorStop(1, '#e7dec9');
+    c.fillStyle = grd;
+    lunar(0); c.fill('evenodd');
+    c.restore();
+
+    ps.forEach((p, i) => { if(p.front) star(p.x, p.y, stars[i].s, 0.60+0.30*Math.sin(t/520+stars[i].tw)); });
+    c.restore();
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+}
+moonFX(document.getElementById('moonfx'));
+</script></body></html>

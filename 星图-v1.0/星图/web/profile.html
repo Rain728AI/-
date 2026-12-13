@@ -1,0 +1,684 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>个人图谱 · 星图</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%;background:#04060c;overflow:hidden;
+    font-family:-apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+  #g{display:block;width:100vw;height:100vh;cursor:default}
+  a{color:inherit;text-decoration:none}
+
+  #hud{position:fixed;left:28px;top:24px;pointer-events:none;z-index:5}
+  #hud b{display:block;font-size:13.5px;color:#dfe7f5;font-weight:500;letter-spacing:.2em;margin-bottom:6px}
+  #hud span{font-size:11.5px;color:#5f6b84;letter-spacing:.06em}
+
+  #foot{position:fixed;left:28px;bottom:26px;z-index:5;max-width:min(560px,52vw)}
+  #hl{font-size:17px;line-height:1.6;color:#e6edf8;letter-spacing:.02em;
+    margin-bottom:12px;text-shadow:0 0 30px rgba(0,0,0,.9)}
+  #facts{font-size:11.5px;color:#6d7a92;line-height:1.95}
+  #facts em{font-style:normal;color:#a9b8ce}
+  #facts .sep{color:#33405a}
+
+  #lg{position:fixed;right:24px;top:22px;z-index:5;display:flex;flex-direction:column;gap:5px;
+    font-size:11.5px;color:#6f7d96;user-select:none}
+  #lg div{display:flex;align-items:center;gap:7px}
+  #lg i{width:8px;height:8px;display:inline-block;flex:none}
+  #lg .eng{background:#e0b070;border-radius:50%}
+  #lg .str{background:#7fc8e0;transform:rotate(45deg)}
+  #lg .fri{background:#a08ab0;border-radius:50%}
+  #lg .cst{background:#c98080;border-radius:50%;box-shadow:0 0 0 2px rgba(201,128,128,.22)}
+
+  body.panel-open #lg{opacity:0;pointer-events:none;transition:opacity .2s}
+  #lg{transition:opacity .3s}
+  #tip{position:fixed;pointer-events:none;z-index:30;font-size:11.5px;line-height:1.5;
+    background:rgba(10,15,25,.94);border:1px solid rgba(150,180,230,.2);border-radius:7px;
+    padding:7px 10px;color:#d5deee;max-width:260px;opacity:0;transition:opacity .12s;
+    backdrop-filter:blur(8px)}
+  #tip b{color:#fff;font-weight:500;display:block;margin-bottom:3px}
+  #tip span{color:#7d8aa6;font-size:11px}
+
+  #panel{position:fixed;top:0;right:0;height:100%;width:430px;max-width:94vw;
+    background:rgba(9,13,22,.94);backdrop-filter:blur(18px);
+    border-left:1px solid rgba(150,180,230,.12);
+    transform:translateX(100%);transition:transform .3s cubic-bezier(.4,0,.2,1);
+    display:flex;flex-direction:column;color:#cfd8e8;z-index:40}
+  #panel.open{transform:translateX(0)}
+  #panel header{padding:24px 26px 14px;border-bottom:1px solid rgba(150,180,230,.1)}
+  #panel h2{font-size:17px;font-weight:500;line-height:1.5;padding-right:34px}
+  #panel .kick{font-size:11px;letter-spacing:.18em;color:#6b7a95;margin-bottom:9px}
+  #pbody{padding:18px 26px 60px;overflow-y:auto;overflow-x:hidden;font-size:13.5px;
+    line-height:1.8;flex:1;min-width:0}
+  #close{position:absolute;top:16px;right:18px;width:28px;height:28px;border-radius:50%;
+    border:1px solid rgba(150,180,230,.18);background:transparent;color:#7d8aa6;
+    cursor:pointer;font-size:15px;z-index:2}
+  #close:hover{color:#e8f0fc;border-color:rgba(150,180,230,.45)}
+
+  .sec{font-size:11px;color:#7d93b8;letter-spacing:.16em;font-weight:500;
+    margin:22px 0 10px;padding-bottom:7px;border-bottom:1px solid rgba(150,180,230,.1)}
+  .sec:first-child{margin-top:2px}
+  .kv{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12px;color:#8794ac;margin-bottom:6px}
+  .kv b{color:#dbe5f4;font-weight:500}
+  .bar{display:flex;height:5px;border-radius:3px;overflow:hidden;margin:9px 0 7px;
+    background:rgba(120,160,220,.08)}
+  .bar i{display:block;height:100%}
+  .bar .p{background:#7f9ec8}.bar .n{background:#3d4a63}.bar .g{background:#b07070}
+  .tag{display:inline-block;font-size:11.5px;color:#9fb4d2;background:rgba(120,160,220,.09);
+    border:1px solid rgba(130,170,230,.14);border-radius:11px;padding:3px 9px;margin:0 5px 6px 0}
+  .tag.b{color:#b09a9a;border-color:rgba(200,150,150,.16);background:rgba(200,140,140,.07)}
+  .note{margin:0 0 16px;padding-left:11px;border-left:1px solid rgba(140,180,240,.2)}
+  .note .t{font-size:12.5px;color:#8fa2bd;margin-bottom:5px}
+  .note .c{font-size:13px;color:#d3dcec;line-height:1.75;margin-bottom:6px}
+  .note .q{font-size:13px;color:#e6eefa;line-height:1.8;padding:6px 10px;
+    background:rgba(120,165,230,.10);border-radius:5px}
+  .note .q:before{content:"「";color:#5c6b85}
+  .note .q:after{content:"」";color:#5c6b85}
+  .x{font-size:12.5px;color:#c9b48f;line-height:1.8;background:rgba(190,160,110,.07);
+    border-left:2px solid rgba(190,160,110,.35);padding:7px 11px;margin:10px 0;border-radius:0 4px 4px 0}
+  .go{display:inline-block;margin-top:20px;font-size:12px;color:#8ba4c8;
+    border:1px solid rgba(130,170,230,.2);border-radius:14px;padding:7px 15px}
+  .go:hover{color:#dce8fa;border-color:rgba(150,190,250,.45)}
+  .empty{color:#7d8aa6;font-size:13px;line-height:1.9}
+  .spin{color:#8fa2bd;font-size:13px}
+  .err{color:#d99a8a;font-size:13px;line-height:1.9}
+</style>
+</head>
+<body>
+<canvas id="g"></canvas>
+
+<div id="hud">
+  <b>个人图谱</b>
+  <span id="sub">载入中…</span>
+</div>
+
+<div id="foot">
+  <div id="hl"></div>
+  <div id="facts"></div>
+</div>
+
+<div id="lg">
+  <div><i class="eng"></i>引擎 · 什么让它动</div>
+  <div><i class="str"></i>结构 · 怎么想事</div>
+  <div><i class="fri"></i>摩擦 · 什么让它停</div>
+  <div><i class="cst"></i>代价 · 长板的背面</div>
+</div>
+
+<div id="tip"></div>
+
+<div id="panel">
+  <button id="close">×</button>
+  <header><div class="kick" id="pkick"></div><h2 id="ptitle">—</h2></header>
+  <div id="pbody"></div>
+</div>
+
+<script>
+/* ── 主题色：12 个分类色，柔和霓虹，配深底 ───────────────────── */
+const TCOL = ['#6f8fd6','#4fb8a8','#c79a5c','#8f7fd6','#d67f9a','#5aa0d6',
+              '#9aa85c','#7fb0d6','#d68a6a','#6fae8f','#b08fd6','#a0a8c0'];
+const KCOL = {engine:'#e0b070', struct:'#7fc8e0', friction:'#a08ab0', cost:'#c98080'};
+const KNAME = {engine:'引擎', struct:'结构', friction:'摩擦', cost:'代价'};
+
+const cv = document.getElementById('g');
+const ctx = cv.getContext('2d');
+let W = 0, H = 0, DPR = 1;
+
+let DATA = null;
+let themes = [], traits = [], tEdges = [];
+let dust = [];
+let hover = null, focus = null;
+let anim = 0, t0 = performance.now();
+let drag = null, offX = 0, offY = 0, zoom = 1;
+
+function resize(){
+  DPR = Math.min(2, window.devicePixelRatio || 1);
+  W = cv.clientWidth; H = cv.clientHeight;
+  cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
+  ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
+  if(DATA) layout();
+}
+window.addEventListener('resize', resize);
+
+/* ── 布局：主题力导向铺开，特质挂到主题外侧 ─────────────────── */
+let S = 1, CXP = 0, CYP = 0;
+
+function nameW(t){ return Math.min(128, t.name.length * 12.8); }
+
+function layout(){
+  const N = Math.max(1, themes.length);
+  const maxN = Math.max(...themes.map(t => t.n), 1);
+  // FR 的 k 按面积开方；上一版取小了 4 倍，所以 12 个点挤成一坨
+  const k = Math.sqrt(3.6 / N);
+
+  const order = themes.map((t,i)=>i).sort((a,b)=>themes[b].n-themes[a].n);
+  order.forEach((gi, j)=>{
+    const a = -Math.PI/2 + j * 2*Math.PI/N;
+    const r = 0.72 + (j % 2) * 0.12;
+    themes[gi].x = Math.cos(a) * r;
+    themes[gi].y = Math.sin(a) * r * 0.52;
+    themes[gi].vx = 0; themes[gi].vy = 0;
+  });
+
+  for(let it=0; it<520; it++){
+    for(let i=0;i<N;i++) for(let j=i+1;j<N;j++){
+      const A = themes[i], B = themes[j];
+      let dx = A.x-B.x, dy = A.y-B.y;
+      let d = Math.hypot(dx,dy) || 1e-3;
+      const f = (k*k) / d;
+      const ux = dx/d, uy = dy/d;
+      A.vx += ux*f; A.vy += uy*f;
+      B.vx -= ux*f; B.vy -= uy*f;
+    }
+    for(const e of tEdges){
+      const A = themes[e[0]], B = themes[e[1]];
+      if(!A || !B) continue;
+      let dx = B.x-A.x, dy = B.y-A.y;
+      let d = Math.hypot(dx,dy) || 1e-3;
+      const w = 0.45 + (e[2]||0) * 1.5 + Math.min(1, (e[3]||0)/5) * 0.6;
+      const f = (d*d) / k * w * 0.30;
+      const ux = dx/d, uy = dy/d;
+      A.vx += ux*f; A.vy += uy*f;
+      B.vx -= ux*f; B.vy -= uy*f;
+    }
+    // 向心只做一点点：太强就全挤回中间
+    for(const A of themes){
+      A.vx -= A.x * 0.006; A.vy -= A.y * 0.006;
+      A.x += Math.max(-0.10, Math.min(0.10, A.vx));
+      A.y += Math.max(-0.10, Math.min(0.10, A.vy));
+      A.vx *= 0.66; A.vy *= 0.66;
+    }
+  }
+
+  let mnx=1e9,mxx=-1e9,mny=1e9,mxy=-1e9;
+  for(const t of themes){
+    mnx=Math.min(mnx,t.x); mxx=Math.max(mxx,t.x);
+    mny=Math.min(mny,t.y); mxy=Math.max(mxy,t.y);
+  }
+  const gx=(mnx+mxx)/2, gy=(mny+mxy)/2;
+  const halfX = Math.max(0.08, (mxx-mnx)/2), halfY = Math.max(0.08, (mxy-mny)/2);
+
+  const padL=110, padR=140, padT=90, padB=158;
+  const aw = Math.max(200, W-padL-padR), ah = Math.max(200, H-padT-padB);
+
+  // 横竖分开缩放：布局结果多半偏瘦，统一缩会白白浪费两边的宽度。
+  // 颈制拉伸比，超过 1.9 就显得像被压扁的地图。
+  let Sx = aw / (halfX * 2.05) * zoom;
+  let Sy = ah / (halfY * 2.05) * zoom;
+  if(Sx / Sy > 2.3) Sx = Sy * 2.3;
+  if(Sy / Sx > 2.3) Sy = Sx * 2.3;
+  CXP = padL + aw/2 + offX;
+  CYP = padT + ah/2 + offY;
+
+  function map(){
+    for(const t of themes){
+      t.px = CXP + (t.x-gx)*Sx;
+      t.py = CYP + (t.y-gy)*Sy;
+      t.r  = (17 + 22 * Math.pow(t.n/maxN, 0.62)) * Math.min(1.22, Math.max(0.85, zoom));
+    }
+  }
+
+  function spread(times){
+    const need = 72;                      // 名字要占位，光算圆半径一定还会压
+    for(let it=0; it<times; it++){
+      let moved = false;
+      for(let i=0;i<N;i++) for(let j=i+1;j<N;j++){
+        const A=themes[i], B=themes[j];
+        let dx=A.px-B.px, dy=A.py-B.py;
+        let d=Math.hypot(dx,dy)||1e-3;
+        const nd = A.r + B.r + need;
+        if(d < nd){
+          const push = (nd-d)/d * 0.5;
+          A.px += dx*push; A.py += dy*push;
+          B.px -= dx*push; B.py -= dy*push;
+          moved = true;
+        }
+      }
+      if(!moved) break;
+    }
+  }
+
+  function box(){
+    let a=1e9,b=-1e9,c=1e9,e=-1e9;
+    for(const t of themes){
+      const hw = Math.max(t.r, nameW(t)/2);
+      a=Math.min(a, t.px-hw); b=Math.max(b, t.px+hw);
+      c=Math.min(c, t.py-t.r); e=Math.max(e, t.py+t.r+36);
+    }
+    return {a,b,c,e};
+  }
+
+  map(); spread(600);
+  // 挤开之后可能出画：缩一点再来，最多五次
+  for(let g=0; g<5; g++){
+    const bx = box();
+    if(bx.a >= padL-4 && bx.b <= W-padR+4 && bx.c >= padT-4 && bx.e <= H-padB+4) break;
+    Sx *= 0.92; Sy *= 0.92;
+    map(); spread(600);
+  }
+
+  // 特质：朝向「骨架重心」的外侧，不往中间挤
+  let SX=0, SY=0;
+  for(const t of themes){ SX += t.px; SY += t.py; }
+  SX /= N; SY /= N;
+
+  const peri = {};
+  for(const tr of traits){
+    const host = tr.themes[0];
+    if(host === undefined || !themes[host]){ tr.px = SX; tr.py = SY; tr.r = 6.2; continue; }
+    const T = themes[host];
+    const cnt = Math.max(1, traits.filter(z => z.themes[0] === host).length);
+    const idx = (peri[host] = (peri[host] === undefined ? 0 : peri[host] + 1));
+
+    let ang;
+    const ox = T.px - SX, oy = T.py - SY;
+    if(Math.hypot(ox, oy) > 14) ang = Math.atan2(oy, ox);
+    else ang = -Math.PI/2 + idx * 2*Math.PI/cnt;
+    ang += (idx - (cnt-1)/2) * 0.52;
+
+    const rad = T.r + 24;
+    tr.px = Math.max(34, Math.min(W-34, T.px + Math.cos(ang)*rad));
+    tr.py = Math.max(34, Math.min(H-34, T.py + Math.sin(ang)*rad));
+    tr.r = 6.2;
+  }
+
+  // 避让：特质点一旦落进任何一个主题圆里，沿径向推出来
+  for(const tr of traits){
+    for(let g=0; g<3; g++){
+      let hitAny = false;
+      for(const T of themes){
+        const dx = tr.px - T.px, dy = tr.py - T.py;
+        const d = Math.hypot(dx, dy) || 1e-3;
+        const need = T.r * 1.04 + 9;
+        if(d < need){
+          tr.px = T.px + dx/d*need;
+          tr.py = T.py + dy/d*need;
+          hitAny = true;
+        }
+      }
+      if(!hitAny) break;
+    }
+    tr.px = Math.max(30, Math.min(W-30, tr.px));
+    tr.py = Math.max(30, Math.min(H-30, tr.py));
+  }
+
+  makeDust();
+}
+
+function makeDust(){
+  const n = Math.round(Math.min(900, Math.max(240, W*H/2400)));
+  dust = [];
+  for(let i=0;i<n;i++){
+    dust.push({x: Math.random()*W, y: Math.random()*H,
+               r: 0.35 + Math.pow(Math.random(),2.4)*1.5,
+               a: 0.06 + Math.random()*0.22,
+               ph: Math.random()*6.28, sp: 0.4 + Math.random()*0.9});
+  }
+}
+
+/* ── 绘制 ──────────────────────────────────────────────────── */
+function draw(){
+  ctx.clearRect(0, 0, W, H);
+  const now = performance.now();
+  const t = Math.min(1, (now - t0) / 900);
+  const ease = 1 - Math.pow(1-t, 3);
+
+  // 整体氛围：一层极淡的冷光，把画面从纯黑里托起来
+  const amb = ctx.createRadialGradient(W*0.52, H*0.44, 0, W*0.52, H*0.44, Math.max(W,H)*0.62);
+  amb.addColorStop(0, 'rgba(28,42,74,0.42)');
+  amb.addColorStop(0.5, 'rgba(16,24,44,0.18)');
+  amb.addColorStop(1, 'rgba(4,6,12,0)');
+  ctx.fillStyle = amb; ctx.fillRect(0, 0, W, H);
+
+  // 背景星尘
+  for(const d of dust){
+    const tw = 0.6 + 0.4*Math.sin(now*0.001*d.sp + d.ph);
+    ctx.fillStyle = 'rgba(190,210,240,' + (d.a*tw).toFixed(3) + ')';
+    ctx.beginPath(); ctx.arc(d.x, d.y, d.r, 0, 6.2832); ctx.fill();
+  }
+
+  const P = (o) => ({x: W/2 + (o.px - W/2)*ease + 0, y: H/2 + (o.py - H/2)*ease});
+
+  // 1 主题之间的边
+  ctx.lineCap = 'round';
+  for(const e of tEdges){
+    const A = themes[e[0]], B = themes[e[1]];
+    if(!A || !B) continue;
+    const pa = P(A), pb = P(B);
+    const w = 0.45 + Math.min(1.6, (e[2]||0)*2.2 + (e[3]||0)*0.14);
+    const al = Math.min(0.26, 0.045 + (e[2]||0)*0.22 + (e[3]||0)*0.014);
+    const dim = (focus!==null && focus.i!==e[0] && focus.i!==e[1] && focus.k==='t');
+    ctx.strokeStyle = 'rgba(140,175,235,' + (al*(dim?0.25:1)).toFixed(3) + ')';
+    ctx.lineWidth = w;
+    ctx.beginPath(); ctx.moveTo(pa.x, pa.y); ctx.lineTo(pb.x, pb.y); ctx.stroke();
+  }
+
+  // 2 特质 → 主题 引线
+  ctx.setLineDash([2, 4]);
+  for(const tr of traits){
+    const p0 = {x: W/2 + (tr.px - W/2)*ease, y: H/2 + (tr.py - H/2)*ease};
+    for(const h of tr.themes){
+      const T = themes[h];
+      if(!T) continue;
+      const pt = P(T);
+      const on = !focus || (focus.k==='r' && focus.i===traits.indexOf(tr)) ||
+                 (focus.k==='t' && focus.i===h);
+      ctx.strokeStyle = on ? 'rgba(180,205,245,.55)' : 'rgba(170,195,235,.24)';
+      ctx.lineWidth = on ? 0.85 : 0.6;
+      ctx.beginPath(); ctx.moveTo(p0.x, p0.y); ctx.lineTo(pt.x, pt.y); ctx.stroke();
+    }
+  }
+  ctx.setLineDash([]);
+
+  // 3 主题节点
+  themes.forEach((T, i) => {
+    const p = P(T);
+    const dim = (focus && !(focus.k==='t' && focus.i===i));
+    const col = TCOL[i % TCOL.length];
+    const r = T.r * (0.4 + 0.6*ease);
+
+    // 光晕：从核往外散，不是一整块半透明的球
+    const g = ctx.createRadialGradient(p.x, p.y, r*0.16, p.x, p.y, r*2.35);
+    g.addColorStop(0,    hexA(col, dim?0.10:0.36));
+    g.addColorStop(0.34, hexA(col, dim?0.05:0.15));
+    g.addColorStop(1,    hexA(col, 0));
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(p.x, p.y, r*2.35, 0, 6.2832); ctx.fill();
+
+    // 核：亮点，偏白，像星系中心
+    const rc = r * 0.60;
+    const g2 = ctx.createRadialGradient(p.x - rc*0.25, p.y - rc*0.3, rc*0.05, p.x, p.y, rc);
+    g2.addColorStop(0,    hexA('#ffffff', dim?0.16:0.58));
+    g2.addColorStop(0.42, hexA(col, dim?0.28:0.94));
+    g2.addColorStop(1,    hexA(col, dim?0.10:0.40));
+    ctx.fillStyle = g2;
+    ctx.beginPath(); ctx.arc(p.x, p.y, rc, 0, 6.2832); ctx.fill();
+
+    // 细环：把"这是一个节点"和背景星尘区分开
+    ctx.strokeStyle = hexA(col, dim?0.12:0.44);
+    ctx.lineWidth = (hover && hover.k==='t' && hover.i===i) ? 1.6 : 0.9;
+    ctx.beginPath(); ctx.arc(p.x, p.y, r*0.99, 0, 6.2832); ctx.stroke();
+
+    // 名称 + 篇数（先描一圈深色底，压在别的线上也读得清）
+    ctx.textAlign = 'center';
+    ctx.font = '500 13px -apple-system,"PingFang SC","Microsoft YaHei",sans-serif';
+    ctx.lineWidth = 3.4; ctx.strokeStyle = 'rgba(4,6,12,.88)';
+    ctx.strokeText(T.name, p.x, p.y + r + 32);
+    ctx.fillStyle = dim ? 'rgba(150,165,190,.34)' : 'rgba(230,239,252,.96)';
+    ctx.fillText(T.name, p.x, p.y + r + 32);
+    ctx.font = '10.5px -apple-system,"PingFang SC","Microsoft YaHei",sans-serif';
+    ctx.lineWidth = 3;
+    ctx.strokeText(T.n + ' 篇', p.x, p.y + r + 46);
+    ctx.fillStyle = dim ? 'rgba(120,135,160,.24)' : 'rgba(126,144,172,.82)';
+    ctx.fillText(T.n + ' 篇', p.x, p.y + r + 46);
+  });
+
+  // 4 特质节点
+  traits.forEach((tr, i) => {
+    const p = {x: W/2 + (tr.px - W/2)*ease, y: H/2 + (tr.py - H/2)*ease};
+    const col = KCOL[tr.kind] || '#8fa2bd';
+    const dim = (focus && !(focus.k==='r' && focus.i===i) && !(focus.k==='t' && tr.themes.includes(focus.i)));
+    const on = hover && hover.k==='r' && hover.i===i;
+    const r = tr.r * (on ? 1.5 : 1) * (0.3 + 0.7*ease);
+
+    // 光点
+    const gg = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, r*4.2);
+    gg.addColorStop(0, hexA(col, dim?0.12:0.58));
+    gg.addColorStop(1, hexA(col, 0));
+    ctx.fillStyle = gg;
+    ctx.beginPath(); ctx.arc(p.x, p.y, r*4.2, 0, 6.2832); ctx.fill();
+
+    ctx.fillStyle = hexA(col, dim?0.34:0.96);
+    if(tr.kind === 'struct'){        // 菱形
+      ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(Math.PI/4);
+      ctx.fillRect(-r*0.78, -r*0.78, r*1.56, r*1.56);
+      ctx.restore();
+    } else if(tr.kind === 'cost'){    // 带环
+      ctx.beginPath(); ctx.arc(p.x, p.y, r*0.72, 0, 6.2832); ctx.fill();
+      ctx.strokeStyle = hexA(col, dim?0.2:0.5); ctx.lineWidth = 0.9;
+      ctx.beginPath(); ctx.arc(p.x, p.y, r*1.5, 0, 6.2832); ctx.stroke();
+    } else {
+      ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, 6.2832); ctx.fill();
+    }
+  });
+
+  // 5 入场：先整体淡入
+  if(t < 1){
+    ctx.fillStyle = 'rgba(4,6,12,' + (0.35*(1-ease)).toFixed(3) + ')';
+    ctx.fillRect(0, 0, W, H);
+  }
+}
+
+function hexA(hex, a){
+  const n = parseInt(hex.slice(1), 16);
+  return 'rgba(' + ((n>>16)&255) + ',' + ((n>>8)&255) + ',' + (n&255) + ',' + a + ')';
+}
+
+function loop(){
+  draw();
+  requestAnimationFrame(loop);
+}
+
+/* ── 命中检测 ──────────────────────────────────────────────── */
+function hit(x, y){
+  let best = null, bd = 1e9;
+  traits.forEach((tr, i) => {
+    const d = Math.hypot(x - tr.px, y - tr.py);
+    if(d < 12 && d < bd){ bd = d; best = {k:'r', i, o:tr}; }
+  });
+  themes.forEach((T, i) => {
+    const d = Math.hypot(x - T.px, y - T.py);
+    if(d < T.r + 5 && d < bd){ bd = d; best = {k:'t', i, o:T}; }
+  });
+  return best;
+}
+
+const tip = document.getElementById('tip');
+cv.addEventListener('mousemove', e => {
+  const r = cv.getBoundingClientRect();
+  const x = e.clientX - r.left, y = e.clientY - r.top;
+  if(drag){ offX = drag.ox + (x - drag.sx); offY = drag.oy + (y - drag.sy); layout(); return; }
+  const h = hit(x, y);
+  hover = h;
+  if(h){
+    cv.style.cursor = 'pointer';
+    const o = h.o;
+    tip.innerHTML = h.k === 't'
+      ? '<b>' + esc(o.name) + '</b><span>' + o.n + ' 篇 · ' +
+        (o.pos + ' 正面 / ' + o.neu + ' 中性 / ' + o.neg + ' 负面') + '</span>'
+      : '<b>' + esc(o.name) + '</b><span>' + esc(o.line) + '</span>';
+    tip.style.left = Math.min(W - 280, x + 16) + 'px';
+    tip.style.top = Math.max(8, y - 12) + 'px';
+    tip.style.opacity = 1;
+  } else {
+    cv.style.cursor = 'default';
+    tip.style.opacity = 0;
+  }
+});
+cv.addEventListener('mousedown', e => {
+  drag = {sx: e.clientX, sy: e.clientY, ox: offX, oy: offY, moved: false};
+});
+cv.addEventListener('mouseup', e => {
+  if(drag && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) < 4){
+    const r = cv.getBoundingClientRect();
+    const h = hit(e.clientX - r.left, e.clientY - r.top);
+    if(h) openNode(h); else { focus = null; closePanel(); }
+  }
+  drag = null;
+});
+cv.addEventListener('mouseleave', () => { hover = null; tip.style.opacity = 0; });
+cv.addEventListener('wheel', e => {
+  e.preventDefault();
+  zoom = Math.max(0.62, Math.min(1.9, zoom - Math.sign(e.deltaY) * 0.08));
+  layout();
+}, {passive:false});
+
+/* ── 面板 ──────────────────────────────────────────────────── */
+const panel = document.getElementById('panel');
+const pbody = document.getElementById('pbody');
+const ptitle = document.getElementById('ptitle');
+const pkick = document.getElementById('pkick');
+document.getElementById('close').onclick = () => { focus = null; closePanel(); };
+
+// 面板一开就盖住右侧一半的图，让整张图往左让一让
+let shifted = 0;
+function shift(dx){
+  offX += dx; shifted += dx;
+  layout();
+}
+function closePanel(){
+  if(!panel.classList.contains('open')) return;
+  panel.classList.remove('open');
+  document.body.classList.remove('panel-open');
+  if(shifted){ shift(-shifted); }
+}
+
+function esc(s){
+  return String(s == null ? '' : s).replace(/[&<>"]/g, c =>
+    ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+}
+
+function openNode(h){
+  const wasOpen = panel.classList.contains('open');
+  focus = h;
+  panel.classList.add('open');
+  document.body.classList.add('panel-open');
+  if(!wasOpen){
+    // 面板宽 430，露在图上的大约一半
+    shift(-Math.min(215, W*0.17));
+  }
+  if(h.k === 't') renderTheme(h.i, h.o);
+  else renderTrait(h.i, h.o);
+  pbody.scrollTop = 0;
+}
+
+function renderTheme(i, T){
+  const col = TCOL[i % TCOL.length];
+  pkick.textContent = '主题 · ' + T.n + ' 篇';
+  ptitle.textContent = T.name;
+  const tot = Math.max(1, T.pos + T.neu + T.neg);
+  const drv = (T.drivers || []).slice(0, 4);
+  const brk = (T.brakes || []).slice(0, 4);
+  const fn = Object.entries(T.fn || {}).slice(0, 4);
+
+  let h = '';
+  h += '<div class="kv">' +
+       '<span>正面 <b>' + T.pos + '</b></span>' +
+       '<span>中性 <b>' + T.neu + '</b></span>' +
+       '<span>负面 <b>' + T.neg + '</b></span></div>';
+  h += '<div class="bar">' +
+       '<i class="p" style="width:' + (T.pos/tot*100).toFixed(1) + '%"></i>' +
+       '<i class="n" style="width:' + (T.neu/tot*100).toFixed(1) + '%"></i>' +
+       '<i class="g" style="width:' + (T.neg/tot*100).toFixed(1) + '%"></i></div>';
+  h += '<div class="kv" style="margin-top:10px">' +
+       '<span>想法 <b>' + T.insight + '</b></span>' +
+       '<span>行动 <b>' + T.act + '</b></span>' +
+       '<span>已完成 <b>' + T.done + '</b></span>' +
+       '<span>被引 <b>' + T.in + '</b></span>' +
+       '<span>最后 <b>' + (T.last || '') + '</b>' +
+       (T.idle >= 21 ? '（停 <b>' + T.idle + '</b> 天）' : '') + '</span></div>';
+
+  if(drv.length){
+    h += '<div class="sec">在这块里，什么让你动起来</div>';
+    h += drv.map(d => '<span class="tag">' + esc(d[0]) + ' <span style="color:#5d6b86">' + d[1] + '</span></span>').join('');
+  }
+  if(brk.length){
+    h += '<div class="sec">在这块里，什么让你停下来</div>';
+    h += brk.map(d => '<span class="tag b">' + esc(d[0]) + ' <span style="color:#6d5d5d">' + d[1] + ' </span></span>').join('');
+  }
+  if(fn.length){
+    h += '<div class="sec">这块里出现最多的认知线索</div>';
+    h += fn.map(d => '<span class="tag">' + esc(d[0]) + ' <span style="color:#5d6b86">×' + d[1] + '</span></span>').join('');
+  }
+
+  h += '<div class="sec">这里的原话</div>';
+  if(!T.reps || !T.reps.length){
+    h += '<div class="empty">这组里没有可引用的原话。</div>';
+  } else {
+    h += T.reps.map(r =>
+      '<div class="note"><div class="t">' + esc(r.title) + ' · ' + esc(r.date) + '</div>' +
+      (r.c ? '<div class="c">' + esc(r.c) + '</div>' : '') +
+      (r.q ? '<div class="q">' + esc(r.q) + '</div>' : '') + '</div>').join('');
+  }
+  h += '<a class="go" href="index.html?t=' + encodeURIComponent(T.name) + '">在星图里只看这一块 →</a>';
+  pbody.innerHTML = h;
+}
+
+function renderTrait(i, tr){
+  pkick.textContent = '特质 · ' + (KNAME[tr.kind] || '') + ' · ' +
+    tr.themes.length + ' 个主题';
+  ptitle.textContent = tr.name;
+  let h = '<div style="font-size:13.5px;color:#c6d2e4;line-height:1.8;margin-bottom:4px">'
+        + esc(tr.line) + '</div>';
+  h += '<div style="margin:12px 0 0">' + tr.themes.map(x =>
+       '<span class="tag">' + esc((themes[x]||{}).name || '?') + '</span>').join('') + '</div>';
+
+  h += '<div class="sec">证据 ' + tr.ev.length + ' 条</div>';
+  h += tr.ev.map(r =>
+    '<div class="note"><div class="t">' + esc(r.title) + '</div>' +
+    (r.c ? '<div class="c">' + esc(r.c) + '</div>' : '') +
+    (r.q ? '<div class="q">' + esc(r.q) + '</div>' : '') + '</div>').join('');
+
+  if(tr.x){
+    h += '<div class="x">这篇里自己打过自己：' + esc(tr.x) + '</div>';
+  }
+  pbody.innerHTML = h;
+}
+
+/* ── 装载 ──────────────────────────────────────────────────── */
+async function boot(){
+  // 无头截图用：transition 不会随虚拟时间推进，面板会停在画面外
+  if(location.search.indexOf('noanim') >= 0){
+    panel.style.transition = 'none';
+    t0 = performance.now() - 2000;
+  }
+  try{
+    const r = await fetch('/api/profile');
+    const d = await r.json();
+    if(d.error){
+      document.getElementById('sub').textContent = '还没生成';
+      document.getElementById('hl').innerHTML =
+        '<span style="color:#d99a8a">' + esc(d.error) + '</span>';
+      return;
+    }
+    DATA = d;
+    themes = d.themes || [];
+    traits = d.traits || [];
+    tEdges = (d.theme_edges || []).slice();
+
+    // 只留两端都真实存在的边
+    tEdges = tEdges.filter(e => themes[e[0]] && themes[e[1]]);
+    traits = traits.filter(t => (t.themes || []).some(h => themes[h]));
+    traits.forEach(t => { t.themes = t.themes.filter(h => themes[h]); });
+
+    document.getElementById('sub').textContent =
+      themes.length + ' 个主题 · ' + traits.length + ' 条特质 · 只画真实关系';
+    document.getElementById('hl').textContent = d.headline || '';
+    const T = d.totals || {};
+    document.getElementById('facts').innerHTML =
+      '<div><em>' + T.notes + '</em> 篇 · ' + (T.span||[]).join(' → ') + '</div>' +
+      '<div>正面 <em>' + T.pos + '</em> · 中性 <em>' + T.neu + '</em> · 负面 <em>' + T.neg + '</em>' +
+      '<span class="sep"> ｜ </span>想 <em>' + T.insight + '</em> · 做 <em>' + T.act + '</em>' +
+      ' · 写完 <em>' + T.done + '</em> 件</div>';
+
+    zoom = 1; offX = 0; offY = 0;
+    t0 = performance.now();
+    layout();
+
+    const oq = new URLSearchParams(location.search).get('open');
+    if(oq !== null && themes[+oq]){
+      setTimeout(()=>openNode({k:'t', i:+oq, o:themes[+oq]}), 260);
+    }
+  } catch(e){
+    document.getElementById('sub').textContent = '载入失败';
+    document.getElementById('hl').innerHTML =
+      '<span class="err">' + esc(e.message) + '</span>';
+  }
+}
+
+resize();
+loop();
+boot();
+</script>
+</body>
+</html>

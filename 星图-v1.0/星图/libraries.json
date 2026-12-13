@@ -1,0 +1,9 @@
+{
+ "libraries": [
+  {
+   "name": "示例库",
+   "root": "demo-notes",
+   "port": 8777
+  }
+ ]
+}
